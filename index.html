@@ -13,7 +13,7 @@
 :root{
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   --bg:#e8e3f5;--clay:#f3f0fb;--ink:#2d2652;--muted:#6f6a94;--accent:#6c5ce7;--accent-hi:#8b7df5;
-  --c-img:#ffb59c;--c-vid:#bba8ff;--c-aud:#8edcd6;--c-doc:#a9e3a0;--c-oth:#dcd3c0;
+  --c-img:#ffb59c;--c-vid:#bba8ff;--c-aud:#8edcd6;--c-doc:#a9e3a0;--c-oth:#dcd3c0;--c-fold:#ffd98a;
   --hi:rgba(255,255,255,.95);--lo:rgba(112,98,168,.30);
   --puff:6px 6px 14px var(--lo),-6px -6px 14px var(--hi),inset 2px 2px 5px rgba(255,255,255,.75),inset -3px -3px 7px rgba(112,98,168,.16);
   --puff-s:3px 3px 8px var(--lo),-3px -3px 8px var(--hi),inset 1px 1px 3px rgba(255,255,255,.75),inset -2px -2px 4px rgba(112,98,168,.14);
@@ -114,55 +114,93 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .mbody audio{width:100%}
 .mbody iframe{width:100%;height:68vh;border:0;border-radius:18px;background:#fff}
 .mbody pre{width:100%;margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;max-width:1360px;margin:0 auto;padding:16px;align-items:start}
+.side{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 32px);padding:16px 12px;background:var(--clay);border-radius:24px;box-shadow:var(--puff)}
+.side h1{font-size:26px}.side .sub{font-size:12.5px}
+.side .store{padding:12px;border-radius:18px;background:var(--bg);box-shadow:var(--well)}
+.side .big{font-size:24px}
+.tree{overflow:auto;flex:1;min-height:60px;display:flex;flex-direction:column;gap:2px}
+.ti{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.ti:hover{background:rgba(255,255,255,.6)}
+.ti.on{background:var(--bg);box-shadow:var(--well);color:var(--accent)}
+.ti .tn{overflow:hidden;text-overflow:ellipsis}
+.car{width:16px;flex:none;border:0;background:transparent;padding:0;font-size:12px;color:var(--muted);text-align:center}
+.fi{width:14px;height:10px;flex:none;border-radius:3px 4px 4px 4px;background:linear-gradient(145deg,#ffe29a,#ffc857);box-shadow:inset 1px 1px 2px rgba(255,255,255,.7),1px 1px 3px var(--lo)}
+.main{min-width:0}
+.pathbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.crumbs{display:flex;align-items:center;gap:2px;flex:1 1 220px;min-width:0;overflow-x:auto;white-space:nowrap;padding:5px 8px;border-radius:15px;background:var(--bg);box-shadow:var(--well);font-size:13px}
+.crumbs button{border:0;background:transparent;padding:4px 8px;border-radius:9px;font-weight:800;color:var(--muted)}
+.crumbs button:last-of-type{color:var(--ink)}
+.crumbs i{color:var(--muted);font-style:normal}
+.pathbar .search{flex:0 1 190px}
+.btn.sm{padding:8px 14px;font-size:13px;border-radius:13px}
+.btn:disabled{opacity:.45;pointer-events:none}
+.btn.danger{background:linear-gradient(145deg,#ff7aa8,#d6336c)}
+.dt{outline:3px dashed var(--accent);outline-offset:-3px;background:#ded7f6}
+.fico{margin:8px 8px 0;border-radius:14px;aspect-ratio:5/4;display:grid;place-items:center;cursor:pointer;background:color-mix(in srgb,var(--c-fold) 35%,var(--clay));box-shadow:inset 3px 3px 8px rgba(255,255,255,.6),inset -4px -4px 9px rgba(80,60,150,.15)}
+.fico i{position:relative;display:block;width:60%;height:48%;background:linear-gradient(145deg,#ffe29a,#ffc857);border-radius:8px 12px 12px 12px;box-shadow:inset 2px 2px 4px rgba(255,255,255,.7),inset -3px -3px 6px rgba(160,110,0,.3),3px 4px 8px var(--lo)}
+.fico i::before{content:"";position:absolute;left:0;top:-16%;width:42%;height:24%;background:#ffd370;border-radius:7px 9px 0 0;box-shadow:inset 1px 1px 3px rgba(255,255,255,.7)}
+.list .fico{width:46px;margin:8px;aspect-ratio:1;flex:none;border-radius:12px}
+.acts .more{padding:3px 10px;font-size:14px;line-height:1}
+.ctx{position:fixed;z-index:50;min-width:170px;background:var(--clay);border-radius:16px;box-shadow:var(--puff);padding:6px;display:none}
+.ctx button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 12px;border-radius:10px;font-weight:800;font-size:13px}
+.ctx button:hover{background:var(--bg);color:var(--accent)}
+.ctx .danger:hover{color:#d6336c}
+.dbody{padding:0 18px 6px;overflow:auto}
+.dbody p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.dbody input{width:100%;border:0;background:var(--bg);box-shadow:var(--well);border-radius:14px;padding:10px 14px;font-weight:700}
+.dfoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px}
+.pk{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:3px}
+.pk button{text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:10px;font-weight:800;font-size:13px}
+.pk button:hover{background:rgba(255,255,255,.7)}
+.pk button.on{background:var(--bg);box-shadow:var(--well);color:var(--accent)}
+.veil{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(108,92,231,.16);border:4px dashed var(--accent);pointer-events:none;font-family:"Fredoka",sans-serif;font-size:22px;color:var(--accent)}
+.veil.on{display:grid}
+@media(max-width:820px){.shell{grid-template-columns:1fr;padding:12px}.side{position:static;max-height:none}.tree{display:none}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Storage Zen</h1>
-      <p class="sub">Simpan file apa saja, dari foto sampai video berukuran besar.</p>
-    </div>
-    <div class="who">
-    </div>
-  </header>
-
-  <div id="app">
-  <section class="top">
-    <div class="panel drop" id="drop" tabindex="0" role="button" aria-label="Unggah file">
-      <b>Tarik file ke sini</b>
-      <span>Boleh banyak file sekaligus. File besar diunggah per potongan 6 MB dan otomatis dilanjutkan jika koneksi putus.</span>
-      <button class="btn" type="button" id="pick">Pilih file</button>
-      <input type="file" id="file" multiple hidden>
-    </div>
-    <div class="panel store">
+<div class="shell">
+  <aside class="side">
+    <div><h1>Storage Zen</h1><p class="sub">Simpan file apa saja, termasuk yang berukuran besar.</p></div>
+    <nav class="tree" id="tree" aria-label="Folder"></nav>
+    <div class="store">
       <div class="big"><span id="used">0 B</span> <small id="quota"></small></div>
       <div class="bar" id="bar" aria-hidden="true"></div>
       <div class="legend" id="legend"></div>
-      <p class="note">File tersimpan di cloud dan bisa dibuka dari perangkat mana pun. Tanpa login, siapa saja yang memegang halaman ini bisa melihat dan menghapus file.</p>
+      <p class="note">Tanpa login, siapa saja yang memegang halaman ini bisa melihat dan menghapus file.</p>
     </div>
+  </aside>
+  <section class="main">
+    <div class="pathbar">
+      <button class="btn ghost sm" id="up" type="button" aria-label="Naik satu folder">↑</button>
+      <div class="crumbs" id="crumbs"></div>
+      <input class="search" id="q" type="search" placeholder="Cari file dan folder" aria-label="Cari">
+      <button class="btn ghost sm" id="newf" type="button">Folder baru</button>
+      <button class="btn sm" id="pick" type="button">Unggah</button>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <div class="bartool">
+      <div class="chips" id="chips"></div>
+      <select id="sort" aria-label="Urutkan">
+        <option value="new">Terbaru</option>
+        <option value="old">Terlama</option>
+        <option value="big">Terbesar</option>
+        <option value="name">Nama A ke Z</option>
+      </select>
+      <div class="seg">
+        <button type="button" id="vGrid" aria-pressed="true">Kisi</button>
+        <button type="button" id="vList" aria-pressed="false">Daftar</button>
+      </div>
+    </div>
+    <main id="main"></main>
   </section>
-
-  <div class="bartool">
-    <input class="search" id="q" type="search" placeholder="Cari nama file" aria-label="Cari nama file">
-    <div class="chips" id="chips"></div>
-    <select id="sort" aria-label="Urutkan">
-      <option value="new">Terbaru</option>
-      <option value="old">Terlama</option>
-      <option value="big">Terbesar</option>
-      <option value="name">Nama A ke Z</option>
-    </select>
-    <div class="seg">
-      <button type="button" id="vGrid" aria-pressed="true">Kisi</button>
-      <button type="button" id="vList" aria-pressed="false">Daftar</button>
-    </div>
-  </div>
-  <main id="main"></main>
-  </div>
 </div>
-
+<div class="veil" id="veil"><b id="veilt"></b></div>
+<div class="ctx" id="ctx"></div>
+<div class="modal" id="dlg" role="dialog" aria-modal="true"><div class="mbox" style="max-width:420px"><div class="mhead"><b id="dt"></b></div><div class="dbody" id="db"></div><div class="dfoot"><button class="btn ghost" id="dno" type="button">Batal</button><button class="btn" id="dok" type="button">OK</button></div></div></div>
 <div class="queue" id="queue" aria-live="polite"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="mbox">
@@ -182,7 +220,7 @@ const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda 
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
-let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[];
+let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
 
 function fmt(b){
   if(b<1024)return b+" B";
@@ -208,18 +246,25 @@ function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.
 setTimeout(load,0);
 
 /* ---------- data ---------- */
+const fById=id=>folders.find(f=>f.id===id);
+const kids=pid=>folders.filter(f=>(f.parent_id||null)===(pid||null));
+function pathOf(id){const p=[];let f=fById(id);while(f){p.unshift(f);f=fById(f.parent_id)}return p}
+function descend(id){const o=[id];kids(id).forEach(k=>o.push(...descend(k.id)));return o}
 async function load(){
-  const {data,error}=await sb.from("files").select("*").order("created_at",{ascending:false});
-  if(error){toast("Gagal memuat daftar file: "+error.message,true);return}
-  files=data||[];
+  const [a,b]=await Promise.all([sb.from("files").select("*").order("created_at",{ascending:false}),sb.from("folders").select("*").order("name")]);
+  if(a.error||b.error){toast("Gagal memuat data: "+(a.error||b.error).message,true);return}
+  files=a.data||[];folders=b.data||[];
+  if(cur&&!fById(cur))cur=null;
   const imgs=files.filter(m=>cat(m)==="img"&&!thumbs[m.path]);
   if(imgs.length){
     const {data:s}=await sb.storage.from(BUCKET).createSignedUrls(imgs.map(m=>m.path),3600);
     (s||[]).forEach(x=>{if(x.signedUrl)thumbs[x.path]=x.signedUrl});
   }
-  renderChips();render();renderStore();
+  renderAll();
 }
-function upload(file){
+function renderAll(){renderTree();renderCrumbs();renderChips();render();renderStore()}
+function go(id){cur=id||null;filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));renderAll()}
+function upload(file,fid){
   return new Promise(async resolve=>{
     const path="shared/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
     const q=document.createElement("div");q.className="q";
@@ -241,7 +286,7 @@ function upload(file){
         setTimeout(()=>q.remove(),8000);resolve();
       },
       onSuccess:async()=>{
-        const {error}=await sb.from("files").insert({name:file.name,size:file.size,mime:file.type||null,path});
+        const {error}=await sb.from("files").insert({name:file.name,size:file.size,mime:file.type||null,path,folder_id:fid||null});
         if(error){q.classList.add("err");q.firstChild.textContent="File terunggah tetapi gagal dicatat: "+error.message}
         else{q.firstChild.textContent="Tersimpan: "+file.name;setTimeout(()=>q.remove(),2500)}
         await load();resolve();
@@ -250,7 +295,7 @@ function upload(file){
     up.start();
   });
 }
-async function addAll(fl){for(const f of fl)await upload(f)}
+async function addAll(fl,fid){fid=fid===undefined?cur:fid;for(const f of fl)await upload(f,fid)}
 async function signed(m,opts){
   const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(m.path,3600,opts);
   if(error)throw error;return data.signedUrl;
@@ -269,25 +314,50 @@ async function remove(m){
 /* ---------- tampilan ---------- */
 function render(){
   const term=$("#q").value.trim().toLowerCase();
-  let arr=files.filter(m=>(filter==="all"||cat(m)===filter)&&m.name.toLowerCase().includes(term));
+  const fl=(term?folders.filter(f=>f.name.toLowerCase().includes(term)):(filter==="all"?kids(cur):[])).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const arr=files.filter(m=>(term||(m.folder_id||null)===(cur||null))&&(filter==="all"||cat(m)===filter)&&m.name.toLowerCase().includes(term));
   const s=$("#sort").value;
   arr.sort((a,b)=>s==="new"?new Date(b.created_at)-new Date(a.created_at):s==="old"?new Date(a.created_at)-new Date(b.created_at):s==="big"?b.size-a.size:a.name.localeCompare(b.name));
   visible=arr;
   const main=$("#main");main.className=view==="list"?"list":"";
-  if(!arr.length){
-    main.innerHTML='<div class="empty">'+(files.length?"Tidak ada file yang cocok dengan pencarian ini.":"Belum ada file. Tarik file ke kotak di atas atau pilih file untuk mulai menyimpan.")+"</div>";return;
+  if(!fl.length&&!arr.length){
+    main.innerHTML='<div class="empty">'+(term?"Tidak ada yang cocok dengan pencarian ini.":cur?"Folder ini kosong. Tarik file ke sini atau klik Unggah.":"Belum ada file. Tarik file ke sini atau klik Unggah.")+"</div>";return;
   }
-  main.innerHTML='<div class="grid">'+arr.map(m=>{
+  const where=x=>term?" · "+(x?pathOf(x).map(f=>f.name).join(" / "):"Semua file"):"";
+  main.innerHTML='<div class="grid">'+fl.map(f=>{
+    const n=kids(f.id).length+files.filter(m=>m.folder_id===f.id).length;
+    return '<article class="card fold" draggable="true" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
+      +'<div class="fico" data-a="openf" tabindex="0"><i></i></div>'
+      +'<div class="meta"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div><div class="info">'+n+' item'+esc(where(f.parent_id))+'</div></div>'
+      +'<div class="acts"><button data-a="openf" type="button">Buka</button><button class="more" data-a="more" type="button" aria-label="Menu">⋯</button></div></article>';
+  }).join("")+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
-    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
-      +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
-      +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+'</div></div>'
-      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button><button class="del" data-a="del" type="button">Hapus</button></div></article>';
+    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" draggable="true" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+      +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" draggable="false" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
+      +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+esc(where(m.folder_id))+'</div></div>'
+      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button><button class="more" data-a="more" type="button" aria-label="Menu">⋯</button></div></article>';
   }).join("")+"</div>";
 }
+function renderTree(){
+  const row=(f,d)=>{
+    const id=f?f.id:"",ks=kids(f?f.id:null),open=!f||expanded.has(f.id);
+    let h='<div class="ti'+((cur||null)===(f?f.id:null)?" on":"")+'" data-t="'+id+'" data-drop="'+id+'" style="padding-left:'+(8+d*14)+'px">'
+      +(f&&ks.length?'<button class="car" data-c="'+id+'" type="button" aria-label="Buka atau tutup">'+(open?"▾":"▸")+'</button>':'<span class="car"></span>')
+      +'<span class="fi"></span><span class="tn">'+esc(f?f.name:"Semua file")+'</span></div>';
+    if(open)ks.forEach(k=>{h+=row(k,d+1)});
+    return h;
+  };
+  $("#tree").innerHTML=row(null,0);
+}
+function renderCrumbs(){
+  let h='<button type="button" data-t="" data-drop="">Semua file</button>';
+  pathOf(cur).forEach(f=>{h+='<i>›</i><button type="button" data-t="'+f.id+'" data-drop="'+f.id+'">'+esc(f.name)+'</button>'});
+  $("#crumbs").innerHTML=h;$("#up").disabled=!cur;
+}
 function renderChips(){
-  const counts={all:files.length};
-  files.forEach(m=>{const c=cat(m);counts[c]=(counts[c]||0)+1});
+  const here=files.filter(m=>(m.folder_id||null)===(cur||null));
+  const counts={all:here.length};
+  here.forEach(m=>{const c=cat(m);counts[c]=(counts[c]||0)+1});
   $("#chips").innerHTML=[["all","Semua"],...Object.entries(CATS).map(([k,v])=>[k,v.n])]
     .filter(([k])=>k==="all"||counts[k])
     .map(([k,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+n+" "+(counts[k]||0)+"</button>").join("");
@@ -300,6 +370,82 @@ function renderStore(){
   const base=Math.max(PLAN_QUOTA,total);
   $("#bar").innerHTML=Object.keys(sums).map(k=>'<i style="width:'+(sums[k]/base*100)+'%;background:var('+CATS[k].c+')"></i>').join("");
   $("#legend").innerHTML=Object.keys(sums).map(k=>'<span><em style="background:var('+CATS[k].c+')"></em>'+CATS[k].n+"<b>"+fmt(sums[k])+"</b></span>").join("");
+}
+
+/* ---------- folder & aksi ---------- */
+function dialog(o){
+  return new Promise(res=>{
+    const d=$("#dlg"),b=$("#db");$("#dt").textContent=o.title;b.textContent="";
+    let inp=null,pv;
+    if(o.text){const p=document.createElement("p");p.textContent=o.text;b.appendChild(p)}
+    if(o.input!==undefined){inp=document.createElement("input");inp.value=o.input;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
+    if(o.pick){
+      const l=document.createElement("div");l.className="pk";
+      o.pick.forEach(p=>{const x=document.createElement("button");x.type="button";x.textContent=p.label+(p.cur?" (saat ini)":"");x.style.paddingLeft=(10+p.depth*16)+"px";
+        x.onclick=()=>{pv=p.id;l.querySelectorAll("button").forEach(y=>y.classList.remove("on"));x.classList.add("on")};l.appendChild(x)});
+      b.appendChild(l);
+    }
+    $("#dok").textContent=o.ok||"OK";$("#dok").className="btn"+(o.danger?" danger":"");
+    const done=v=>{d.classList.remove("on");$("#dok").onclick=$("#dno").onclick=null;res(v)};
+    $("#dok").onclick=()=>{if(o.pick){if(pv===undefined)return;done(pv)}else done(inp?(inp.value.trim()||null):true)};
+    $("#dno").onclick=()=>done(null);
+    d.classList.add("on");
+    if(inp){inp.focus();inp.select();inp.onkeydown=e=>{if(e.key==="Enter")$("#dok").click()}}
+  });
+}
+async function rename(kind,item){
+  const n=await dialog({title:"Ubah nama",input:item.name,ok:"Simpan"});
+  if(!n||n===item.name)return;
+  const r=await sb.from(kind==="file"?"files":"folders").update({name:n}).eq("id",item.id);
+  if(r.error)toast("Gagal mengubah nama.",true);else await load();
+}
+function flat(pid,d,skip,out){kids(pid).forEach(k=>{if(skip.includes(k.id))return;out.push({id:k.id,label:k.name,depth:d});flat(k.id,d+1,skip,out)});return out}
+async function moveItem(kind,item){
+  const skip=kind==="folder"?descend(item.id):[];
+  const here=kind==="file"?(item.folder_id||""):(item.parent_id||"");
+  const opts=[{id:"",label:"Semua file",depth:0},...flat(null,1,skip,[])].map(o=>({...o,cur:o.id===here}));
+  const dest=await dialog({title:"Pindahkan “"+item.name+"” ke",pick:opts,ok:"Pindahkan"});
+  if(dest===null||dest===here)return;
+  doMove(kind,item.id,dest);
+}
+async function doMove(kind,id,dest){
+  dest=dest||null;
+  if(kind==="folder"){
+    if(descend(id).includes(dest))return toast("Folder tidak bisa dipindah ke dalam dirinya sendiri.",true);
+    if((fById(id).parent_id||null)===dest)return;
+  }else{const m=files.find(x=>x.id===id);if(m&&(m.folder_id||null)===dest)return}
+  const r=await sb.from(kind==="file"?"files":"folders").update(kind==="file"?{folder_id:dest}:{parent_id:dest}).eq("id",id);
+  if(r.error)toast("Gagal memindahkan.",true);
+  else{toast("Dipindahkan ke "+(dest?fById(dest).name:"Semua file")+".");await load()}
+}
+async function delItem(kind,item){
+  if(kind==="file"){
+    if(await dialog({title:"Hapus file?",text:"“"+item.name+"” akan dihapus permanen.",ok:"Hapus",danger:true}))await remove(item);
+    return;
+  }
+  const ids=descend(item.id),fs=files.filter(m=>ids.includes(m.folder_id));
+  const ok=await dialog({title:"Hapus folder?",text:"Folder “"+item.name+"” beserta "+(ids.length-1)+" subfolder dan "+fs.length+" file di dalamnya akan dihapus permanen.",ok:"Hapus",danger:true});
+  if(!ok)return;
+  const paths=fs.map(m=>m.path);
+  for(let i=0;i<paths.length;i+=100){
+    const r=await sb.storage.from(BUCKET).remove(paths.slice(i,i+100));
+    if(r.error){toast("Gagal menghapus isi folder.",true);return}
+  }
+  const r=await sb.from("folders").delete().eq("id",item.id);
+  if(r.error){toast("Gagal menghapus folder.",true);return}
+  if(ids.includes(cur))cur=item.parent_id||null;
+  await load();
+}
+function hideCtx(){$("#ctx").style.display="none"}
+function showMenu(kind,id,x,y){
+  const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
+  const it=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat([["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const c=$("#ctx");
+  c.innerHTML=it.map(([l,a])=>'<button type="button" data-m="'+a+'"'+(a==="del"?' class="danger"':'')+'>'+l+'</button>').join("");
+  c.style.display="block";
+  c.style.left=Math.max(8,Math.min(x,innerWidth-c.offsetWidth-8))+"px";
+  c.style.top=Math.max(8,Math.min(y,innerHeight-c.offsetHeight-8))+"px";
+  c.dataset.kind=kind;c.dataset.id=id;
 }
 
 /* ---------- pratinjau ---------- */
@@ -346,37 +492,77 @@ async function openPreview(m,d){
 function closePreview(){$("#modal").classList.remove("on");$("#mbody").textContent="";curMeta=null}
 
 /* ---------- event ---------- */
-const drop=$("#drop"),inp=$("#file");
-$("#pick").onclick=e=>{e.stopPropagation();inp.click()};
-drop.onclick=()=>inp.click();
-drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
+const inp=$("#file");
+$("#pick").onclick=()=>inp.click();
 inp.onchange=()=>{addAll([...inp.files]);inp.value=""};
-["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
-["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
-drop.addEventListener("drop",e=>addAll([...e.dataTransfer.files]));
-window.addEventListener("dragover",e=>e.preventDefault());
-window.addEventListener("drop",e=>e.preventDefault());
+$("#newf").onclick=async()=>{
+  const n=await dialog({title:"Folder baru",input:"",ok:"Buat"});
+  if(!n)return;
+  const r=await sb.from("folders").insert({name:n,parent_id:cur});
+  if(r.error)toast("Gagal membuat folder.",true);else{if(cur)expanded.add(cur);await load()}
+};
+$("#tree").addEventListener("click",e=>{
+  const c=e.target.closest("[data-c]");
+  if(c){const id=c.dataset.c;if(expanded.has(id))expanded.delete(id);else expanded.add(id);renderTree();return}
+  const t=e.target.closest("[data-t]");if(t)go(t.dataset.t||null);
+});
+$("#crumbs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t||null)});
+$("#up").onclick=()=>{const f=fById(cur);if(f)go(f.parent_id||null)};
+/* seret dan lepas */
+let dragged=null,dn=0;
+const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
+const dropT=e=>e.target.closest&&e.target.closest("[data-drop]");
+function clearDt(){document.querySelectorAll(".dt").forEach(x=>x.classList.remove("dt"))}
+document.addEventListener("dragstart",e=>{
+  const c=e.target.closest&&e.target.closest(".card[draggable]");if(!c)return;
+  dragged={kind:c.dataset.kind,id:c.dataset.id};e.dataTransfer.setData("text/plain","zen");e.dataTransfer.effectAllowed="move";
+});
+document.addEventListener("dragend",()=>{dragged=null;clearDt()});
+window.addEventListener("dragenter",e=>{if(hasFiles(e)){dn++;$("#veilt").textContent="Lepas untuk mengunggah ke "+(cur?fById(cur).name:"Semua file");$("#veil").classList.add("on")}});
+window.addEventListener("dragleave",e=>{if(hasFiles(e)){dn=Math.max(0,dn-1);if(!dn)$("#veil").classList.remove("on")}});
+window.addEventListener("dragover",e=>{
+  e.preventDefault();
+  const t=dropT(e),prev=document.querySelector(".dt");
+  const ok=t&&(dragged||hasFiles(e));
+  if(prev&&prev!==t)prev.classList.remove("dt");
+  if(ok&&prev!==t)t.classList.add("dt");
+});
+window.addEventListener("drop",e=>{
+  e.preventDefault();dn=0;$("#veil").classList.remove("on");clearDt();
+  const t=dropT(e),dest=t?(t.dataset.drop||null):cur;
+  if(dragged){const d=dragged;dragged=null;if(t)doMove(d.kind,d.id,dest);return}
+  const fl=[...e.dataTransfer.files];if(fl.length)addAll(fl,dest);
+});
 $("#q").oninput=render;$("#sort").onchange=render;
 $("#chips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;renderChips();render()}};
 $("#vGrid").onclick=()=>{view="grid";$("#vGrid").setAttribute("aria-pressed","true");$("#vList").setAttribute("aria-pressed","false");render()};
 $("#vList").onclick=()=>{view="list";$("#vList").setAttribute("aria-pressed","true");$("#vGrid").setAttribute("aria-pressed","false");render()};
 $("#main").addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
-  const card=b.closest(".card");const m=files.find(x=>x.id===card.dataset.id);if(!m)return;
-  const a=b.dataset.a;
-  if(a==="open")openPreview(m);
-  else if(a==="dl")download(m);
-  else if(a==="del"){
-    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin hapus?";setTimeout(()=>{b.dataset.sure="";b.textContent="Hapus"},3000);return}
-    remove(m);
-  }
+  const card=b.closest(".card");if(!card)return;
+  const kind=card.dataset.kind,id=card.dataset.id,a=b.dataset.a;
+  const item=kind==="file"?files.find(x=>x.id===id):fById(id);if(!item)return;
+  if(a==="openf")go(id);
+  else if(a==="open")openPreview(item);
+  else if(a==="dl")download(item);
+  else if(a==="more"){const r=b.getBoundingClientRect();showMenu(kind,id,r.left,r.bottom+4)}
 });
+$("#main").addEventListener("contextmenu",e=>{const c=e.target.closest(".card");if(!c)return;e.preventDefault();showMenu(c.dataset.kind,c.dataset.id,e.clientX,e.clientY)});
+$("#ctx").addEventListener("click",e=>{
+  const b=e.target.closest("[data-m]");if(!b)return;
+  const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
+  const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
+  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>go(id),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
+});
+document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
+window.addEventListener("scroll",hideCtx,true);
 $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("thumb"))e.target.click()});
 $("#mclose").onclick=closePreview;
 $("#mdl").onclick=()=>curMeta&&download(curMeta);
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closePreview()});
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape")closePreview();
+  if(e.key==="Escape"){if($("#dlg").classList.contains("on"))$("#dno").click();else{hideCtx();closePreview()}}
+  else if(e.key==="Backspace"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#modal").classList.contains("on")&&!$("#dlg").classList.contains("on")){e.preventDefault();$("#up").click()}
   else if($("#modal").classList.contains("on")){if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1)}
 });
 $("#mprev").onclick=()=>step(-1);$("#mnext").onclick=()=>step(1);
