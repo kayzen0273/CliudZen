@@ -235,8 +235,7 @@ const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda 
 const SH=(location.hash.match(/^#s=([A-Za-z0-9]+)/)||[])[1]||null;let shared=null;
 const RO=()=>SH&&!(shared&&shared.role==="editor");
 let tokens={};
-try{tokens=JSON.parse(sessionStorage.getItem("zen_tokens")||"{}")}catch(_){}
-const saveTokens=()=>{try{sessionStorage.setItem("zen_tokens",JSON.stringify(tokens))}catch(_){}};
+const saveTokens=()=>{};
 const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)delete tokens[k];return Object.values(tokens).map(x=>x.t).join(",")};
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);if(SH)h.set("x-zen-share",SH);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
@@ -336,7 +335,13 @@ async function nav(id){
   while((f=needLock(id))){if(!(await unlockDlg(f)))return}
   go(id);
 }
-function go(id){cur=id||null;filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll()}
+function endSess(t){sb.rpc("end_session",{p_token:t}).then(()=>{},()=>{})}
+function prune(){
+  let dropped=false;const keep=new Set(pathOf(cur).map(f=>f.id));
+  for(const id of Object.keys(tokens)){if(!keep.has(id)){endSess(tokens[id].t);delete tokens[id];dropped=true}}
+  return dropped;
+}
+function go(id){cur=id||null;const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
 function upload(file,fid){
   return new Promise(async resolve=>{
     const path="shared/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
@@ -565,9 +570,7 @@ async function lockFolder(f){
   if(a!==b)return toast("Kedua kata sandi tidak sama.",true);
   const r=await sb.rpc("set_folder_password",{p_folder:f.id,p_password:a});
   if(r.error)return toast(r.error.message,true);
-  const u=await sb.rpc("unlock_folder",{p_folder:f.id,p_password:a});
-  if(u.data){tokens[f.id]={t:u.data,ts:Date.now()};saveTokens()}
-  toast("Folder dikunci.");await load();
+  delete tokens[f.id];toast("Folder dikunci.");await load();
 }
 async function changePw(f){
   const o=await askPw("Ubah kata sandi","Masukkan kata sandi saat ini.");if(!o)return;
@@ -577,10 +580,7 @@ async function changePw(f){
   const r=await sb.rpc("set_folder_password",{p_folder:f.id,p_password:a,p_old:o});
   if(r.error)return toast(r.error.message,true);
   if(!r.data)return toast("Kata sandi saat ini salah.",true);
-  delete tokens[f.id];
-  const u=await sb.rpc("unlock_folder",{p_folder:f.id,p_password:a});
-  if(u.data)tokens[f.id]={t:u.data,ts:Date.now()};
-  saveTokens();toast("Kata sandi diubah.");await load();
+  delete tokens[f.id];toast("Kata sandi diubah.");await load();
 }
 async function removeLock(f){
   const p=await askPw("Hapus kunci","Masukkan kata sandi untuk menghapus kunci folder ini.");if(!p)return;
@@ -589,7 +589,7 @@ async function removeLock(f){
   if(!r.data)return toast("Kata sandi salah.",true);
   delete tokens[f.id];saveTokens();toast("Kunci dihapus.");await load();
 }
-function relock(f){delete tokens[f.id];saveTokens();if(pathOf(cur).some(x=>x.id===f.id))cur=f.parent_id||null;load()}
+function relock(f){if(tokens[f.id])endSess(tokens[f.id].t);delete tokens[f.id];saveTokens();if(pathOf(cur).some(x=>x.id===f.id))cur=f.parent_id||null;load()}
 function hideCtx(){$("#ctx").style.display="none"}
 function showMenu(kind,id,x,y){
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
@@ -708,7 +708,7 @@ $("#ctx").addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
   const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
+  Promise.resolve(({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]()).finally(async()=>{if(prune())await load()});
 });
 document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
 window.addEventListener("scroll",hideCtx,true);
