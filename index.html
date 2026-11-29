@@ -307,14 +307,23 @@ function step(d){
   if(!curMeta)return;
   const sib=siblings(curMeta);if(sib.length<2)return;
   const i=sib.findIndex(x=>x.id===curMeta.id);
-  openPreview(sib[(i+d+sib.length)%sib.length]);
+  const next=sib[(i+d+sib.length)%sib.length];
+  const old=$("#mbody").firstElementChild;
+  if(old&&!REDUCE.matches){old.style.transition="transform .16s ease-in,opacity .16s";old.style.transform="translateX("+(-d*70)+"px)";old.style.opacity="0"}
+  clearTimeout(stepT);
+  stepT=setTimeout(()=>openPreview(next,d),old&&!REDUCE.matches?150:0);
 }
-async function openPreview(m){
+const REDUCE=matchMedia("(prefers-reduced-motion:reduce)");let stepT=0;
+function enter(el,d){
+  if(!d||REDUCE.matches||!el.animate)return;
+  el.animate([{transform:"translateX("+(d*70)+"px)",opacity:0},{transform:"translateX(0)",opacity:1}],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+}
+async function openPreview(m,d){
   curMeta=m;$("#mname").textContent=m.name;
   const sib=siblings(m),pos=sib.findIndex(x=>x.id===m.id);
   $("#mcount").textContent=sib.length>1?(pos+1)+" / "+sib.length:"";
   $("#mprev").hidden=$("#mnext").hidden=sib.length<2;
-  const body=$("#mbody");body.textContent="Memuat…";$("#modal").classList.add("on");
+  const body=$("#mbody");if(!d)body.textContent="Memuat…";$("#modal").classList.add("on");
   try{
     const u=(cat(m)==="img"&&thumbs[m.path])||await signed(m);if(curMeta!==m)return;
     const c=cat(m);body.textContent="";let el;
@@ -323,9 +332,9 @@ async function openPreview(m){
     else if(c==="aud"){el=document.createElement("audio");el.controls=true}
     else if(m.mime==="application/pdf"){el=document.createElement("iframe")}
     else if(((m.mime||"").startsWith("text/")||["txt","md","csv","json"].includes(ext(m.name)))&&m.size<2*1024*1024){
-      el=document.createElement("pre");el.textContent=await (await fetch(u)).text();body.appendChild(el);return;
+      el=document.createElement("pre");el.textContent=await (await fetch(u)).text();body.appendChild(el);enter(el,d);return;
     }else{body.textContent="Pratinjau tidak tersedia untuk jenis file ini ("+fmt(m.size)+"). Gunakan tombol Unduh.";return}
-    el.src=u;body.appendChild(el);
+    el.src=u;body.appendChild(el);enter(el,d);
   }catch(e){body.textContent="File tidak dapat dibuka."}
 }
 function closePreview(){$("#modal").classList.remove("on");$("#mbody").textContent="";curMeta=null}
