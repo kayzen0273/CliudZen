@@ -109,6 +109,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .mhead{display:flex;gap:8px;align-items:center;padding:12px 16px}
 .mhead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mbody{margin:0 12px 12px;padding:12px;overflow:auto;display:grid;place-items:center;min-height:200px;border-radius:26px;background:var(--bg);box-shadow:var(--well)}
+.mbody.sliding{overflow:hidden}
 .mbody img,.mbody video{max-width:100%;max-height:68vh;border-radius:18px}
 .mbody audio{width:100%}
 .mbody iframe{width:100%;height:68vh;border:0;border-radius:18px;background:#fff}
@@ -303,20 +304,25 @@ function renderStore(){
 
 /* ---------- pratinjau ---------- */
 function siblings(m){const c=cat(m);const l=visible.filter(x=>cat(x)===c);return l.some(x=>x.id===m.id)?l:[m]}
+const REDUCE=matchMedia("(prefers-reduced-motion:reduce)");
 function step(d){
-  if(!curMeta)return;
+  if(!curMeta||$("#mbody").classList.contains("sliding"))return;
   const sib=siblings(curMeta);if(sib.length<2)return;
   const i=sib.findIndex(x=>x.id===curMeta.id);
-  const next=sib[(i+d+sib.length)%sib.length];
-  const old=$("#mbody").firstElementChild;
-  if(old&&!REDUCE.matches){old.style.transition="transform .16s ease-in,opacity .16s";old.style.transform="translateX("+(-d*70)+"px)";old.style.opacity="0"}
-  clearTimeout(stepT);
-  stepT=setTimeout(()=>openPreview(next,d),old&&!REDUCE.matches?150:0);
+  openPreview(sib[(i+d+sib.length)%sib.length],d);
 }
-const REDUCE=matchMedia("(prefers-reduced-motion:reduce)");let stepT=0;
-function enter(el,d){
-  if(!d||REDUCE.matches||!el.animate)return;
-  el.animate([{transform:"translateX("+(d*70)+"px)",opacity:0},{transform:"translateX(0)",opacity:1}],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+function place(body,el,d){
+  if(!d){body.appendChild(el);return}
+  const old=[...body.children];
+  if(REDUCE.matches||!el.animate){body.textContent="";body.appendChild(el);return}
+  old.forEach(o=>o.style.gridArea="1/1");
+  el.style.gridArea="1/1";
+  body.classList.add("sliding");
+  body.appendChild(el);
+  const opt={duration:340,easing:"cubic-bezier(.22,.8,.24,1)",fill:"forwards"};
+  old.forEach(o=>o.animate([{transform:"translateX(0)"},{transform:"translateX("+(-d*100)+"%)"}],opt));
+  const a=el.animate([{transform:"translateX("+(d*100)+"%)"},{transform:"translateX(0)"}],opt);
+  a.onfinish=()=>{old.forEach(o=>o.remove());el.style.gridArea="";body.classList.remove("sliding");a.cancel()};
 }
 async function openPreview(m,d){
   curMeta=m;$("#mname").textContent=m.name;
@@ -326,15 +332,15 @@ async function openPreview(m,d){
   const body=$("#mbody");if(!d)body.textContent="Memuat…";$("#modal").classList.add("on");
   try{
     const u=(cat(m)==="img"&&thumbs[m.path])||await signed(m);if(curMeta!==m)return;
-    const c=cat(m);body.textContent="";let el;
+    const c=cat(m);if(!d)body.textContent="";let el;
     if(c==="img"){el=document.createElement("img");el.alt=m.name}
     else if(c==="vid"){el=document.createElement("video");el.controls=true}
     else if(c==="aud"){el=document.createElement("audio");el.controls=true}
     else if(m.mime==="application/pdf"){el=document.createElement("iframe")}
     else if(((m.mime||"").startsWith("text/")||["txt","md","csv","json"].includes(ext(m.name)))&&m.size<2*1024*1024){
-      el=document.createElement("pre");el.textContent=await (await fetch(u)).text();body.appendChild(el);enter(el,d);return;
+      el=document.createElement("pre");el.textContent=await (await fetch(u)).text();place(body,el,d);return;
     }else{body.textContent="Pratinjau tidak tersedia untuk jenis file ini ("+fmt(m.size)+"). Gunakan tombol Unduh.";return}
-    el.src=u;body.appendChild(el);enter(el,d);
+    el.src=u;if(el.decode){try{await el.decode()}catch(_){}}if(curMeta!==m)return;place(body,el,d);
   }catch(e){body.textContent="File tidak dapat dibuka."}
 }
 function closePreview(){$("#modal").classList.remove("on");$("#mbody").textContent="";curMeta=null}
