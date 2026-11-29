@@ -76,6 +76,15 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .acts button:hover{color:var(--accent)}
 .acts button:active{box-shadow:var(--well)}
 .acts button.del:hover{color:#d6336c}
+.card.photo{position:relative}
+.card.photo .thumb{margin:0;border-radius:0;aspect-ratio:4/5;box-shadow:none}
+.card.photo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(to top,rgba(30,20,70,.72),transparent);pointer-events:none;z-index:1}
+.card.photo .meta{position:absolute;left:0;right:0;bottom:36px;padding:0 12px;z-index:2;color:#fff}
+.card.photo .info{color:rgba(255,255,255,.85)}
+.card.photo .acts{position:absolute;left:0;right:0;bottom:0;padding:0 12px 10px;z-index:2}
+.card.photo .acts button{background:rgba(255,255,255,.22);color:#fff;box-shadow:none;backdrop-filter:blur(6px)}
+.card.photo .acts button:hover{background:rgba(255,255,255,.4);color:#fff}
+.card.photo .acts button.del:hover{background:rgba(214,51,108,.7)}
 .list .grid{display:block}
 .list .card{flex-direction:row;align-items:center;margin-bottom:9px;border-radius:18px}
 .list .card:hover{transform:none}
@@ -262,7 +271,7 @@ function render(){
   }
   main.innerHTML='<div class="grid">'+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
-    return '<article class="card" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
       +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
       +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+'</div></div>'
       +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button><button class="del" data-a="del" type="button">Hapus</button></div></article>';
