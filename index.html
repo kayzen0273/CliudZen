@@ -140,6 +140,12 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .fico{margin:8px 8px 0;border-radius:14px;aspect-ratio:5/4;display:grid;place-items:center;cursor:pointer;background:color-mix(in srgb,var(--c-fold) 35%,var(--clay));box-shadow:inset 3px 3px 8px rgba(255,255,255,.6),inset -4px -4px 9px rgba(80,60,150,.15)}
 .fico i{position:relative;display:block;width:60%;height:48%;background:linear-gradient(145deg,#ffe29a,#ffc857);border-radius:8px 12px 12px 12px;box-shadow:inset 2px 2px 4px rgba(255,255,255,.7),inset -3px -3px 6px rgba(160,110,0,.3),3px 4px 8px var(--lo)}
 .fico i::before{content:"";position:absolute;left:0;top:-16%;width:42%;height:24%;background:#ffd370;border-radius:7px 9px 0 0;box-shadow:inset 1px 1px 3px rgba(255,255,255,.7)}
+.fico{position:relative}
+.lk{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;flex:none}
+.lk.open{background:#6fbf73}
+.lk svg{width:12px;height:12px}
+.fico .lk{position:absolute;top:8px;right:8px;box-shadow:2px 2px 5px var(--lo)}
+.ti .lk{width:16px;height:16px;margin-left:auto}.ti .lk svg{width:9px;height:9px}
 .list .fico{width:46px;margin:8px;aspect-ratio:1;flex:none;border-radius:12px}
 .acts .more{padding:3px 10px;font-size:14px;line-height:1}
 .ctx{position:fixed;z-index:50;min-width:170px;background:var(--clay);border-radius:16px;box-shadow:var(--puff);padding:6px;display:none}
@@ -170,7 +176,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
       <div class="big"><span id="used">0 B</span> <small id="quota"></small></div>
       <div class="bar" id="bar" aria-hidden="true"></div>
       <div class="legend" id="legend"></div>
-      <p class="note">Tanpa login, siapa saja yang memegang halaman ini bisa melihat dan menghapus file.</p>
+      <p class="note">Tanpa login, siapa saja yang memegang halaman ini bisa melihat dan menghapus file, kecuali isi folder yang dikunci.</p>
     </div>
   </aside>
   <section class="main">
@@ -217,7 +223,11 @@ const SUPA_URL="https://dfybelxibfyjicossnup.supabase.co";
 const SUPA_KEY="sb_publishable_Kfo7UfZywL3NENdlLFEPXQ_vFhg5aIy";
 const BUCKET="files";
 const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda upgrade.
-const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+let tokens={};
+try{tokens=JSON.parse(sessionStorage.getItem("zen_tokens")||"{}")}catch(_){}
+const saveTokens=()=>{try{sessionStorage.setItem("zen_tokens",JSON.stringify(tokens))}catch(_){}};
+const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)delete tokens[k];return Object.values(tokens).map(x=>x.t).join(",")};
+const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
 let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
@@ -246,6 +256,8 @@ function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.
 setTimeout(load,0);
 
 /* ---------- data ---------- */
+const LOCKSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 1 1 4 0v2h-4z"/></svg>';
+const lockIco=f=>'<span class="lk'+(tokens[f.id]?" open":"")+'" title="'+(tokens[f.id]?"Terbuka":"Terkunci")+'">'+LOCKSVG+'</span>';
 const fById=id=>folders.find(f=>f.id===id);
 const kids=pid=>folders.filter(f=>(f.parent_id||null)===(pid||null));
 function pathOf(id){const p=[];let f=fById(id);while(f){p.unshift(f);f=fById(f.parent_id)}return p}
@@ -263,6 +275,22 @@ async function load(){
   renderAll();
 }
 function renderAll(){renderTree();renderCrumbs();renderChips();render();renderStore()}
+function needLock(id){return pathOf(id).find(f=>f.locked&&!tokens[f.id])}
+async function unlockDlg(f){
+  for(;;){
+    const pw=await dialog({title:"Folder terkunci",text:"Masukkan kata sandi untuk \u201c"+f.name+"\u201d.",input:"",password:true,ok:"Buka"});
+    if(!pw)return false;
+    const r=await sb.rpc("unlock_folder",{p_folder:f.id,p_password:pw});
+    if(r.error){toast(r.error.message,true);return false}
+    if(r.data){tokens[f.id]={t:r.data,ts:Date.now()};saveTokens();await load();return true}
+    toast("Kata sandi salah.",true);
+  }
+}
+async function nav(id){
+  id=id||null;let f;
+  while((f=needLock(id))){if(!(await unlockDlg(f)))return}
+  go(id);
+}
 function go(id){cur=id||null;filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));renderAll()}
 function upload(file,fid){
   return new Promise(async resolve=>{
@@ -295,7 +323,7 @@ function upload(file,fid){
     up.start();
   });
 }
-async function addAll(fl,fid){fid=fid===undefined?cur:fid;for(const f of fl)await upload(f,fid)}
+async function addAll(fl,fid){fid=fid===undefined?cur:fid;if(fid&&needLock(fid))return toast("Buka kunci folder tujuan dulu.",true);for(const f of fl)await upload(f,fid)}
 async function signed(m,opts){
   const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(m.path,3600,opts);
   if(error)throw error;return data.signedUrl;
@@ -327,8 +355,8 @@ function render(){
   main.innerHTML='<div class="grid">'+fl.map(f=>{
     const n=kids(f.id).length+files.filter(m=>m.folder_id===f.id).length;
     return '<article class="card fold" draggable="true" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
-      +'<div class="fico" data-a="openf" tabindex="0"><i></i></div>'
-      +'<div class="meta"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div><div class="info">'+n+' item'+esc(where(f.parent_id))+'</div></div>'
+      +'<div class="fico" data-a="openf" tabindex="0"><i></i>'+(f.locked?lockIco(f):"")+'</div>'
+      +'<div class="meta"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div><div class="info">'+(f.locked&&!tokens[f.id]?"Terkunci":n+" item")+esc(where(f.parent_id))+'</div></div>'
       +'<div class="acts"><button data-a="openf" type="button">Buka</button><button class="more" data-a="more" type="button" aria-label="Menu">⋯</button></div></article>';
   }).join("")+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
@@ -343,7 +371,7 @@ function renderTree(){
     const id=f?f.id:"",ks=kids(f?f.id:null),open=!f||expanded.has(f.id);
     let h='<div class="ti'+((cur||null)===(f?f.id:null)?" on":"")+'" data-t="'+id+'" data-drop="'+id+'" style="padding-left:'+(8+d*14)+'px">'
       +(f&&ks.length?'<button class="car" data-c="'+id+'" type="button" aria-label="Buka atau tutup">'+(open?"▾":"▸")+'</button>':'<span class="car"></span>')
-      +'<span class="fi"></span><span class="tn">'+esc(f?f.name:"Semua file")+'</span></div>';
+      +'<span class="fi"></span><span class="tn">'+esc(f?f.name:"Semua file")+'</span>'+(f&&f.locked?lockIco(f):"")+'</div>';
     if(open)ks.forEach(k=>{h+=row(k,d+1)});
     return h;
   };
@@ -378,7 +406,7 @@ function dialog(o){
     const d=$("#dlg"),b=$("#db");$("#dt").textContent=o.title;b.textContent="";
     let inp=null,pv;
     if(o.text){const p=document.createElement("p");p.textContent=o.text;b.appendChild(p)}
-    if(o.input!==undefined){inp=document.createElement("input");inp.value=o.input;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
+    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
     if(o.pick){
       const l=document.createElement("div");l.className="pk";
       o.pick.forEach(p=>{const x=document.createElement("button");x.type="button";x.textContent=p.label+(p.cur?" (saat ini)":"");x.style.paddingLeft=(10+p.depth*16)+"px";
@@ -396,8 +424,8 @@ function dialog(o){
 async function rename(kind,item){
   const n=await dialog({title:"Ubah nama",input:item.name,ok:"Simpan"});
   if(!n||n===item.name)return;
-  const r=await sb.from(kind==="file"?"files":"folders").update({name:n}).eq("id",item.id);
-  if(r.error)toast("Gagal mengubah nama.",true);else await load();
+  const r=await sb.from(kind==="file"?"files":"folders").update({name:n}).eq("id",item.id).select("id");
+  if(r.error||!r.data||!r.data.length)toast("Gagal mengubah nama. Folder mungkin terkunci.",true);else await load();
 }
 function flat(pid,d,skip,out){kids(pid).forEach(k=>{if(skip.includes(k.id))return;out.push({id:k.id,label:k.name,depth:d});flat(k.id,d+1,skip,out)});return out}
 async function moveItem(kind,item){
@@ -410,12 +438,13 @@ async function moveItem(kind,item){
 }
 async function doMove(kind,id,dest){
   dest=dest||null;
+  if(dest&&needLock(dest))return toast("Buka kunci folder tujuan dulu.",true);
   if(kind==="folder"){
     if(descend(id).includes(dest))return toast("Folder tidak bisa dipindah ke dalam dirinya sendiri.",true);
     if((fById(id).parent_id||null)===dest)return;
   }else{const m=files.find(x=>x.id===id);if(m&&(m.folder_id||null)===dest)return}
-  const r=await sb.from(kind==="file"?"files":"folders").update(kind==="file"?{folder_id:dest}:{parent_id:dest}).eq("id",id);
-  if(r.error)toast("Gagal memindahkan.",true);
+  const r=await sb.from(kind==="file"?"files":"folders").update(kind==="file"?{folder_id:dest}:{parent_id:dest}).eq("id",id).select("id");
+  if(r.error||!r.data||!r.data.length)toast("Gagal memindahkan. Folder tujuan atau asal mungkin terkunci.",true);
   else{toast("Dipindahkan ke "+(dest?fById(dest).name:"Semua file")+".");await load()}
 }
 async function delItem(kind,item){
@@ -423,23 +452,54 @@ async function delItem(kind,item){
     if(await dialog({title:"Hapus file?",text:"“"+item.name+"” akan dihapus permanen.",ok:"Hapus",danger:true}))await remove(item);
     return;
   }
+  if(item.locked&&!tokens[item.id]&&!(await unlockDlg(item)))return;
   const ids=descend(item.id),fs=files.filter(m=>ids.includes(m.folder_id));
   const ok=await dialog({title:"Hapus folder?",text:"Folder “"+item.name+"” beserta "+(ids.length-1)+" subfolder dan "+fs.length+" file di dalamnya akan dihapus permanen.",ok:"Hapus",danger:true});
   if(!ok)return;
   const paths=fs.map(m=>m.path);
-  for(let i=0;i<paths.length;i+=100){
-    const r=await sb.storage.from(BUCKET).remove(paths.slice(i,i+100));
-    if(r.error){toast("Gagal menghapus isi folder.",true);return}
-  }
-  const r=await sb.from("folders").delete().eq("id",item.id);
-  if(r.error){toast("Gagal menghapus folder.",true);return}
+  const r=await sb.from("folders").delete().eq("id",item.id).select("id");
+  if(r.error||!r.data||!r.data.length){toast("Gagal menghapus folder. Jika ada subfolder terkunci di dalamnya, buka kuncinya dulu.",true);return}
+  for(let k=0;k<paths.length;k+=100)await sb.storage.from(BUCKET).remove(paths.slice(k,k+100));
   if(ids.includes(cur))cur=item.parent_id||null;
   await load();
 }
+async function askPw(title,text){return dialog({title,text,input:"",password:true,ok:"Lanjut"})}
+async function lockFolder(f){
+  const a=await askPw("Kunci folder","Buat kata sandi untuk \u201c"+f.name+"\u201d (minimal 4 karakter).");if(!a)return;
+  const b=await askPw("Ulangi kata sandi","Ketik sekali lagi untuk memastikan.");if(b===null)return;
+  if(a!==b)return toast("Kedua kata sandi tidak sama.",true);
+  const r=await sb.rpc("set_folder_password",{p_folder:f.id,p_password:a});
+  if(r.error)return toast(r.error.message,true);
+  const u=await sb.rpc("unlock_folder",{p_folder:f.id,p_password:a});
+  if(u.data){tokens[f.id]={t:u.data,ts:Date.now()};saveTokens()}
+  toast("Folder dikunci.");await load();
+}
+async function changePw(f){
+  const o=await askPw("Ubah kata sandi","Masukkan kata sandi saat ini.");if(!o)return;
+  const a=await askPw("Kata sandi baru","Minimal 4 karakter.");if(!a)return;
+  const b=await askPw("Ulangi kata sandi baru","Ketik sekali lagi untuk memastikan.");if(b===null)return;
+  if(a!==b)return toast("Kedua kata sandi tidak sama.",true);
+  const r=await sb.rpc("set_folder_password",{p_folder:f.id,p_password:a,p_old:o});
+  if(r.error)return toast(r.error.message,true);
+  if(!r.data)return toast("Kata sandi saat ini salah.",true);
+  delete tokens[f.id];
+  const u=await sb.rpc("unlock_folder",{p_folder:f.id,p_password:a});
+  if(u.data)tokens[f.id]={t:u.data,ts:Date.now()};
+  saveTokens();toast("Kata sandi diubah.");await load();
+}
+async function removeLock(f){
+  const p=await askPw("Hapus kunci","Masukkan kata sandi untuk menghapus kunci folder ini.");if(!p)return;
+  const r=await sb.rpc("remove_folder_password",{p_folder:f.id,p_password:p});
+  if(r.error)return toast(r.error.message,true);
+  if(!r.data)return toast("Kata sandi salah.",true);
+  delete tokens[f.id];saveTokens();toast("Kunci dihapus.");await load();
+}
+function relock(f){delete tokens[f.id];saveTokens();if(pathOf(cur).some(x=>x.id===f.id))cur=f.parent_id||null;load()}
 function hideCtx(){$("#ctx").style.display="none"}
 function showMenu(kind,id,x,y){
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  const it=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat([["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const lk=kind==="folder"?(item.locked?[["Ubah kata sandi\u2026","chpw"],["Hapus kunci\u2026","unlk"]].concat(tokens[item.id]?[["Kunci sekarang","relock"]]:[]):[["Kunci dengan kata sandi\u2026","lock"]]):[];
+  const it=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
   const c=$("#ctx");
   c.innerHTML=it.map(([l,a])=>'<button type="button" data-m="'+a+'"'+(a==="del"?' class="danger"':'')+'>'+l+'</button>').join("");
   c.style.display="block";
@@ -504,10 +564,10 @@ $("#newf").onclick=async()=>{
 $("#tree").addEventListener("click",e=>{
   const c=e.target.closest("[data-c]");
   if(c){const id=c.dataset.c;if(expanded.has(id))expanded.delete(id);else expanded.add(id);renderTree();return}
-  const t=e.target.closest("[data-t]");if(t)go(t.dataset.t||null);
+  const t=e.target.closest("[data-t]");if(t)nav(t.dataset.t||null);
 });
-$("#crumbs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)go(b.dataset.t||null)});
-$("#up").onclick=()=>{const f=fById(cur);if(f)go(f.parent_id||null)};
+$("#crumbs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)nav(b.dataset.t||null)});
+$("#up").onclick=()=>{const f=fById(cur);if(f)nav(f.parent_id||null)};
 /* seret dan lepas */
 let dragged=null,dn=0;
 const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
@@ -542,7 +602,7 @@ $("#main").addEventListener("click",e=>{
   const card=b.closest(".card");if(!card)return;
   const kind=card.dataset.kind,id=card.dataset.id,a=b.dataset.a;
   const item=kind==="file"?files.find(x=>x.id===id):fById(id);if(!item)return;
-  if(a==="openf")go(id);
+  if(a==="openf")nav(id);
   else if(a==="open")openPreview(item);
   else if(a==="dl")download(item);
   else if(a==="more"){const r=b.getBoundingClientRect();showMenu(kind,id,r.left,r.bottom+4)}
@@ -552,7 +612,7 @@ $("#ctx").addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
   const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>go(id),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
+  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
 });
 document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
 window.addEventListener("scroll",hideCtx,true);
