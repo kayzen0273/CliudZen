@@ -140,6 +140,14 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .fico{margin:8px 8px 0;border-radius:14px;aspect-ratio:5/4;display:grid;place-items:center;cursor:pointer;background:color-mix(in srgb,var(--c-fold) 35%,var(--clay));box-shadow:inset 3px 3px 8px rgba(255,255,255,.6),inset -4px -4px 9px rgba(80,60,150,.15)}
 .fico i{position:relative;display:block;width:60%;height:48%;background:linear-gradient(145deg,#ffe29a,#ffc857);border-radius:8px 12px 12px 12px;box-shadow:inset 2px 2px 4px rgba(255,255,255,.7),inset -3px -3px 6px rgba(160,110,0,.3),3px 4px 8px var(--lo)}
 .fico i::before{content:"";position:absolute;left:0;top:-16%;width:42%;height:24%;background:#ffd370;border-radius:7px 9px 0 0;box-shadow:inset 1px 1px 3px rgba(255,255,255,.7)}
+.shl{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:800;margin-bottom:10px}
+.shl select{flex:0 1 230px}
+.shd{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.sharedbar{padding:12px 18px;border-radius:18px;background:var(--clay);box-shadow:var(--puff-s);font-family:"Fredoka","Nunito",sans-serif;font-size:18px;margin-bottom:12px}
+.shared .shell{grid-template-columns:1fr;max-width:1100px}
+.shared .side,.shared .search{display:none}
+.shared.noup #newf,.shared.noup #pick{display:none}
+.shared .crumbs i:first-child{display:none}
 .fico{position:relative}
 .lk{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;flex:none}
 .lk.open{background:#6fbf73}
@@ -180,6 +188,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
     </div>
   </aside>
   <section class="main">
+    <div class="sharedbar" id="sharedbar" hidden></div>
     <div class="pathbar">
       <button class="btn ghost sm" id="up" type="button" aria-label="Naik satu folder">↑</button>
       <div class="crumbs" id="crumbs"></div>
@@ -223,11 +232,13 @@ const SUPA_URL="https://dfybelxibfyjicossnup.supabase.co";
 const SUPA_KEY="sb_publishable_Kfo7UfZywL3NENdlLFEPXQ_vFhg5aIy";
 const BUCKET="files";
 const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda upgrade.
+const SH=(location.hash.match(/^#s=([A-Za-z0-9]+)/)||[])[1]||null;let shared=null;
+const RO=()=>SH&&!(shared&&shared.role==="editor");
 let tokens={};
 try{tokens=JSON.parse(sessionStorage.getItem("zen_tokens")||"{}")}catch(_){}
 const saveTokens=()=>{try{sessionStorage.setItem("zen_tokens",JSON.stringify(tokens))}catch(_){}};
 const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)delete tokens[k];return Object.values(tokens).map(x=>x.t).join(",")};
-const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);return fetch(u,{...o,headers:h})}}});
+const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);if(SH)h.set("x-zen-share",SH);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
 let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
@@ -253,7 +264,7 @@ function toast(t,bad){const q=document.createElement("div");q.className="q"+(bad
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)}
 
 /* ---------- mulai ---------- */
-setTimeout(load,0);
+setTimeout(boot,0);
 
 /* ---------- data ---------- */
 const LOCKSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 1 1 4 0v2h-4z"/></svg>';
@@ -263,6 +274,7 @@ const kids=pid=>folders.filter(f=>(f.parent_id||null)===(pid||null));
 function pathOf(id){const p=[];let f=fById(id);while(f){p.unshift(f);f=fById(f.parent_id)}return p}
 function descend(id){const o=[id];kids(id).forEach(k=>o.push(...descend(k.id)));return o}
 async function load(){
+  if(SH)return loadShared();
   const [a,b]=await Promise.all([sb.from("files").select("*").order("created_at",{ascending:false}),sb.from("folders").select("*").order("name")]);
   if(a.error||b.error){toast("Gagal memuat data: "+(a.error||b.error).message,true);return}
   files=a.data||[];folders=b.data||[];
@@ -273,6 +285,39 @@ async function load(){
     (s||[]).forEach(x=>{if(x.signedUrl)thumbs[x.path]=x.signedUrl});
   }
   renderAll();
+}
+async function loadShared(){
+  if(!shared)return;
+  if(shared.kind==="folder"){
+    const [a,b]=await Promise.all([sb.from("files").select("*").eq("folder_id",cur).order("created_at",{ascending:false}),sb.from("folders").select("*").eq("parent_id",cur).order("name")]);
+    if(a.error||b.error){toast("Gagal memuat folder.",true);return}
+    files=files.filter(m=>m.folder_id!==cur).concat(a.data||[]);
+    folders=folders.filter(f=>f.parent_id!==cur).concat(b.data||[]);
+  }
+  const imgs=files.filter(m=>cat(m)==="img"&&!thumbs[m.path]);
+  if(imgs.length){
+    const {data:s}=await sb.storage.from(BUCKET).createSignedUrls(imgs.map(m=>m.path),3600);
+    (s||[]).forEach(x=>{if(x.signedUrl)thumbs[x.path]=x.signedUrl});
+  }
+  renderAll();
+}
+async function boot(){
+  if(!SH)return load();
+  document.body.classList.add("shared");
+  const bar=$("#sharedbar");bar.hidden=false;
+  const r=await sb.rpc("share_info",{p_token:SH});
+  if(r.error||!r.data){bar.textContent="Link ini tidak valid atau sudah dihentikan.";$("#main").innerHTML="";return}
+  shared=r.data;
+  bar.textContent="Dibagikan kepada Anda: "+shared.name+" \u00b7 "+(shared.role==="editor"?"Pengedit":"Pelihat");
+  if(!(shared.kind==="folder"&&shared.role==="editor"))document.body.classList.add("noup");
+  document.title=shared.name+" \u00b7 Storage Zen";
+  if(shared.kind==="file"){
+    files=[{id:shared.id,name:shared.name,size:shared.size,mime:shared.mime,path:shared.path,created_at:shared.created_at,folder_id:null}];
+    cur=null;await loadShared();openPreview(files[0]);
+  }else{
+    folders=[{id:shared.id,name:shared.name,parent_id:null,locked:false}];
+    cur=shared.id;await loadShared();
+  }
 }
 function renderAll(){renderTree();renderCrumbs();renderChips();render();renderStore()}
 function needLock(id){return pathOf(id).find(f=>f.locked&&!tokens[f.id])}
@@ -291,7 +336,7 @@ async function nav(id){
   while((f=needLock(id))){if(!(await unlockDlg(f)))return}
   go(id);
 }
-function go(id){cur=id||null;filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));renderAll()}
+function go(id){cur=id||null;filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll()}
 function upload(file,fid){
   return new Promise(async resolve=>{
     const path="shared/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
@@ -333,9 +378,9 @@ async function download(m){
   catch(e){toast("Unduhan gagal. Coba lagi.",true)}
 }
 async function remove(m){
-  const r=await sb.storage.from(BUCKET).remove([m.path]);
-  if(r.error){toast("Gagal menghapus file.",true);return}
-  await sb.from("files").delete().eq("id",m.id);
+  const d=await sb.from("files").delete().eq("id",m.id).select("id");
+  if(d.error||!d.data||!d.data.length){toast("Gagal menghapus file.",true);return}
+  await sb.storage.from(BUCKET).remove([m.path]);
   await load();
 }
 
@@ -349,21 +394,21 @@ function render(){
   visible=arr;
   const main=$("#main");main.className=view==="list"?"list":"";
   if(!fl.length&&!arr.length){
-    main.innerHTML='<div class="empty">'+(term?"Tidak ada yang cocok dengan pencarian ini.":cur?"Folder ini kosong. Tarik file ke sini atau klik Unggah.":"Belum ada file. Tarik file ke sini atau klik Unggah.")+"</div>";return;
+    main.innerHTML='<div class="empty">'+(term?"Tidak ada yang cocok dengan pencarian ini.":cur?(SH?"Folder ini kosong.":"Folder ini kosong. Tarik file ke sini atau klik Unggah."):"Belum ada file. Tarik file ke sini atau klik Unggah.")+"</div>";return;
   }
   const where=x=>term?" · "+(x?pathOf(x).map(f=>f.name).join(" / "):"Semua file"):"";
   main.innerHTML='<div class="grid">'+fl.map(f=>{
     const n=kids(f.id).length+files.filter(m=>m.folder_id===f.id).length;
-    return '<article class="card fold" draggable="true" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
+    return '<article class="card fold" draggable="'+(!RO())+'" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
       +'<div class="fico" data-a="openf" tabindex="0"><i></i>'+(f.locked?lockIco(f):"")+'</div>'
       +'<div class="meta"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div><div class="info">'+(f.locked&&!tokens[f.id]?"Terkunci":n+" item")+esc(where(f.parent_id))+'</div></div>'
-      +'<div class="acts"><button data-a="openf" type="button">Buka</button><button class="more" data-a="more" type="button" aria-label="Menu">⋯</button></div></article>';
+      +'<div class="acts"><button data-a="openf" type="button">Buka</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
   }).join("")+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
-    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" draggable="true" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" draggable="'+(!RO())+'" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
       +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" draggable="false" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
       +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+esc(where(m.folder_id))+'</div></div>'
-      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button><button class="more" data-a="more" type="button" aria-label="Menu">⋯</button></div></article>';
+      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
   }).join("")+"</div>";
 }
 function renderTree(){
@@ -378,9 +423,9 @@ function renderTree(){
   $("#tree").innerHTML=row(null,0);
 }
 function renderCrumbs(){
-  let h='<button type="button" data-t="" data-drop="">Semua file</button>';
+  let h=SH?"":'<button type="button" data-t="" data-drop="">Semua file</button>';
   pathOf(cur).forEach(f=>{h+='<i>›</i><button type="button" data-t="'+f.id+'" data-drop="'+f.id+'">'+esc(f.name)+'</button>'});
-  $("#crumbs").innerHTML=h;$("#up").disabled=!cur;
+  $("#crumbs").innerHTML=h;$("#up").disabled=SH?(!cur||!shared||cur===shared.id):!cur;
 }
 function renderChips(){
   const here=files.filter(m=>(m.folder_id||null)===(cur||null));
@@ -406,14 +451,15 @@ function dialog(o){
     const d=$("#dlg"),b=$("#db");$("#dt").textContent=o.title;b.textContent="";
     let inp=null,pv;
     if(o.text){const p=document.createElement("p");p.textContent=o.text;b.appendChild(p)}
-    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
+    if(o.node)b.appendChild(o.node);
+    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;if(o.readonly)inp.readOnly=true;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
     if(o.pick){
       const l=document.createElement("div");l.className="pk";
       o.pick.forEach(p=>{const x=document.createElement("button");x.type="button";x.textContent=p.label+(p.cur?" (saat ini)":"");x.style.paddingLeft=(10+p.depth*16)+"px";
         x.onclick=()=>{pv=p.id;l.querySelectorAll("button").forEach(y=>y.classList.remove("on"));x.classList.add("on")};l.appendChild(x)});
       b.appendChild(l);
     }
-    $("#dok").textContent=o.ok||"OK";$("#dok").className="btn"+(o.danger?" danger":"");
+    $("#dok").textContent=o.ok||"OK";$("#dok").disabled=false;$("#dno").textContent=o.cancel||"Batal";$("#dok").className="btn"+(o.danger?" danger":"");
     const done=v=>{d.classList.remove("on");$("#dok").onclick=$("#dno").onclick=null;res(v)};
     $("#dok").onclick=()=>{if(o.pick){if(pv===undefined)return;done(pv)}else done(inp?(inp.value.trim()||null):true)};
     $("#dno").onclick=()=>done(null);
@@ -453,15 +499,64 @@ async function delItem(kind,item){
     return;
   }
   if(item.locked&&!tokens[item.id]&&!(await unlockDlg(item)))return;
-  const ids=descend(item.id),fs=files.filter(m=>ids.includes(m.folder_id));
-  const ok=await dialog({title:"Hapus folder?",text:"Folder “"+item.name+"” beserta "+(ids.length-1)+" subfolder dan "+fs.length+" file di dalamnya akan dihapus permanen.",ok:"Hapus",danger:true});
+  const ti=await sb.rpc("tree_info",{p_folder:item.id});
+  if(ti.error||!ti.data){toast(ti.error?ti.error.message:"Gagal membaca isi folder.",true);return}
+  const ids=descend(item.id),info=ti.data;
+  const ok=await dialog({title:"Hapus folder?",text:"Folder \u201c"+item.name+"\u201d beserta "+info.folders+" subfolder dan "+info.files+" file di dalamnya akan dihapus permanen.",ok:"Hapus",danger:true});
   if(!ok)return;
-  const paths=fs.map(m=>m.path);
+  const paths=info.paths||[];
   const r=await sb.from("folders").delete().eq("id",item.id).select("id");
   if(r.error||!r.data||!r.data.length){toast("Gagal menghapus folder. Jika ada subfolder terkunci di dalamnya, buka kuncinya dulu.",true);return}
   for(let k=0;k<paths.length;k+=100)await sb.storage.from(BUCKET).remove(paths.slice(k,k+100));
   if(ids.includes(cur))cur=item.parent_id||null;
   await load();
+}
+const BASE_URL=""; // isi dengan alamat halaman ini setelah di-hosting, misalnya "https://situsanda.netlify.app/"
+const baseUrl=()=>BASE_URL||location.href.split("#")[0];
+async function shareItem(kind,item){
+  if(kind==="folder"&&item.locked&&!tokens[item.id]&&!(await unlockDlg(item)))return;
+  const g=await sb.rpc("get_share",{p_kind:kind,p_id:item.id});
+  if(g.error)return toast(g.error.message,true);
+  let st=g.data||{token:null,enabled:false,role:"viewer"};
+  const box=document.createElement("div");
+  const mk=(t,opts,val)=>{
+    const l=document.createElement("label");l.className="shl";l.textContent=t;
+    const sel=document.createElement("select");
+    opts.forEach(([v,x])=>{const o=document.createElement("option");o.value=v;o.textContent=x;sel.appendChild(o)});
+    sel.value=val;l.appendChild(sel);box.appendChild(l);return sel;
+  };
+  const acc=mk("Akses umum",[["off","Dibatasi (hanya Anda)"],["on","Siapa saja yang memiliki link"]],st.enabled?"on":"off");
+  const rol=mk("Peran",[["viewer","Pelihat"],["editor","Pengedit"]],st.role);
+  const desc=document.createElement("p");desc.className="shd";box.appendChild(desc);
+  const inp=document.createElement("input");inp.readOnly=true;inp.setAttribute("aria-label","Link berbagi");inp.onfocus=()=>inp.select();box.appendChild(inp);
+  const warn=document.createElement("p");warn.className="shd";warn.style.marginTop="10px";box.appendChild(warn);
+  const paint=()=>{
+    const on=st.enabled;
+    rol.parentElement.hidden=!on;inp.hidden=!on;
+    desc.textContent=on?(st.role==="editor"
+      ?(kind==="folder"?"Pengedit bisa melihat, mengunduh, mengunggah, mengubah nama, memindahkan, dan menghapus isi folder ini.":"Pengedit bisa melihat, mengunduh, mengubah nama, dan menghapus file ini.")
+      :"Pelihat hanya bisa melihat dan mengunduh."):"Hanya Anda yang bisa membuka. Link yang pernah dibagikan tidak berfungsi.";
+    inp.value=st.token?baseUrl()+"#s="+st.token:"";
+    let w="";
+    if(on&&kind==="folder"&&item.locked)w+="Link ini membuka folder tanpa kata sandi. ";
+    if(on&&location.protocol==="file:")w+="Halaman ini dibuka dari komputer Anda, jadi link hanya jalan di komputer ini. Unggah halaman ke hosting agar link bisa dibuka orang lain.";
+    warn.textContent=w;warn.hidden=!w;
+    $("#dok").disabled=!on;
+  };
+  const save=async()=>{
+    const r=await sb.rpc("set_share",{p_kind:kind,p_id:item.id,p_enabled:acc.value==="on",p_role:rol.value});
+    if(r.error){toast(r.error.message,true);acc.value=st.enabled?"on":"off";rol.value=st.role;return}
+    st=r.data;paint();
+  };
+  acc.onchange=save;rol.onchange=save;
+  const p=dialog({title:"Bagikan \u201c"+item.name+"\u201d",node:box,ok:"Salin link",cancel:"Selesai"});
+  paint();
+  const ok=await p;
+  await load();
+  if(ok&&st.enabled&&st.token){
+    try{await navigator.clipboard.writeText(inp.value);toast("Link disalin.")}
+    catch(_){toast("Tidak bisa menyalin otomatis. Pilih teks link lalu salin manual.",true)}
+  }
 }
 async function askPw(title,text){return dialog({title,text,input:"",password:true,ok:"Lanjut"})}
 async function lockFolder(f){
@@ -499,7 +594,8 @@ function hideCtx(){$("#ctx").style.display="none"}
 function showMenu(kind,id,x,y){
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
   const lk=kind==="folder"?(item.locked?[["Ubah kata sandi\u2026","chpw"],["Hapus kunci\u2026","unlk"]].concat(tokens[item.id]?[["Kunci sekarang","relock"]]:[]):[["Kunci dengan kata sandi\u2026","lock"]]):[];
-  const it=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const it0=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Bagikan…","share"]],[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const it=SH?it0.filter(([l,a])=>["open","dl","openf","ren","del"].includes(a)):it0;
   const c=$("#ctx");
   c.innerHTML=it.map(([l,a])=>'<button type="button" data-m="'+a+'"'+(a==="del"?' class="danger"':'')+'>'+l+'</button>').join("");
   c.style.display="block";
@@ -578,7 +674,7 @@ document.addEventListener("dragstart",e=>{
   dragged={kind:c.dataset.kind,id:c.dataset.id};e.dataTransfer.setData("text/plain","zen");e.dataTransfer.effectAllowed="move";
 });
 document.addEventListener("dragend",()=>{dragged=null;clearDt()});
-window.addEventListener("dragenter",e=>{if(hasFiles(e)){dn++;$("#veilt").textContent="Lepas untuk mengunggah ke "+(cur?fById(cur).name:"Semua file");$("#veil").classList.add("on")}});
+window.addEventListener("dragenter",e=>{if(!RO()&&hasFiles(e)){dn++;$("#veilt").textContent="Lepas untuk mengunggah ke "+(cur?fById(cur).name:"Semua file");$("#veil").classList.add("on")}});
 window.addEventListener("dragleave",e=>{if(hasFiles(e)){dn=Math.max(0,dn-1);if(!dn)$("#veil").classList.remove("on")}});
 window.addEventListener("dragover",e=>{
   e.preventDefault();
@@ -588,7 +684,7 @@ window.addEventListener("dragover",e=>{
   if(ok&&prev!==t)t.classList.add("dt");
 });
 window.addEventListener("drop",e=>{
-  e.preventDefault();dn=0;$("#veil").classList.remove("on");clearDt();
+  e.preventDefault();if(RO())return;dn=0;$("#veil").classList.remove("on");clearDt();
   const t=dropT(e),dest=t?(t.dataset.drop||null):cur;
   if(dragged){const d=dragged;dragged=null;if(t)doMove(d.kind,d.id,dest);return}
   const fl=[...e.dataTransfer.files];if(fl.length)addAll(fl,dest);
@@ -607,12 +703,12 @@ $("#main").addEventListener("click",e=>{
   else if(a==="dl")download(item);
   else if(a==="more"){const r=b.getBoundingClientRect();showMenu(kind,id,r.left,r.bottom+4)}
 });
-$("#main").addEventListener("contextmenu",e=>{const c=e.target.closest(".card");if(!c)return;e.preventDefault();showMenu(c.dataset.kind,c.dataset.id,e.clientX,e.clientY)});
+$("#main").addEventListener("contextmenu",e=>{const c=e.target.closest(".card");if(!c||RO())return;e.preventDefault();showMenu(c.dataset.kind,c.dataset.id,e.clientX,e.clientY)});
 $("#ctx").addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
   const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
+  ({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]();
 });
 document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
 window.addEventListener("scroll",hideCtx,true);
