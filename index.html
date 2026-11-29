@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lumbung – Penyimpanan Cloud</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e9eef5;--surface:#ffffff;--ink:#112033;--muted:#5d6b7e;--line:#d5dde8;--accent:#2a56f0;--accent-ink:#fff;
+  --c-img:#e8590c;--c-vid:#7048e8;--c-aud:#0c8599;--c-doc:#2b8a3e;--c-oth:#868e96;
+  --shadow:0 1px 2px rgba(17,32,51,.06),0 8px 24px -12px rgba(17,32,51,.18);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1420;--surface:#141f2f;--ink:#e6edf6;--muted:#94a3b8;--line:#25344a;--accent:#6f8dff;--accent-ink:#0c1420;
+  --c-img:#ff922b;--c-vid:#9775fa;--c-aud:#22b8cf;--c-doc:#51cf66;--c-oth:#adb5bd;--shadow:0 8px 24px -12px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1420;--surface:#141f2f;--ink:#e6edf6;--muted:#94a3b8;--line:#25344a;--accent:#6f8dff;--accent-ink:#0c1420;
+  --c-img:#ff922b;--c-vid:#9775fa;--c-aud:#22b8cf;--c-doc:#51cf66;--c-oth:#adb5bd;--shadow:0 8px 24px -12px rgba(0,0,0,.6);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 20px 80px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:clamp(34px,6vw,56px);font-weight:800;letter-spacing:-.03em;margin:0;line-height:1}
+.sub{color:var(--muted);margin:6px 0 0;font-size:15px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-bottom:22px}
+@media(max-width:760px){.top{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.drop{padding:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;min-height:210px;border:2px dashed var(--line);transition:.15s;cursor:pointer}
+.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface));transform:scale(1.01)}
+.drop b{font-size:22px;letter-spacing:-.01em}
+.drop span{color:var(--muted);font-size:14px;max-width:34ch}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:10px 20px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.store{padding:22px;display:flex;flex-direction:column;gap:14px}
+.store .big{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.store .big small{font-size:15px;font-weight:400;color:var(--muted);letter-spacing:0}
+.bar{display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--line);gap:2px}
+.bar i{display:block;min-width:0;transition:width .5s}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend em{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend b{color:var(--ink);margin-left:auto;font-weight:600}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.bartool{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.search{flex:1 1 200px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:8px 14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/3;display:grid;place-items:center;cursor:pointer;position:relative;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,var(--surface))}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.ext{font-size:34px;font-weight:800;letter-spacing:-.02em;color:var(--c)}
+.meta{padding:12px 14px 6px;min-width:0}
+.name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info{font-size:12.5px;color:var(--muted)}
+.acts{display:flex;gap:6px;padding:6px 14px 12px}
+.acts button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;font-size:13px}
+.acts button.del:hover{border-color:#e03131;color:#e03131}
+.list .grid{display:block}
+.list .card{flex-direction:row;align-items:center;margin-bottom:8px;border-radius:12px;box-shadow:none}
+.list .thumb{width:64px;aspect-ratio:1;flex:none}
+.list .ext{font-size:16px}
+.list .meta{flex:1;padding:8px 14px}
+.list .acts{padding:8px 14px}
+.empty{text-align:center;color:var(--muted);padding:60px 10px;border:1px dashed var(--line);border-radius:18px}
+.queue{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;z-index:20}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:var(--shadow);font-size:13px}
+.q .pb{height:6px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.q .pb i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.q.err{border-color:#e03131}
+.modal{position:fixed;inset:0;background:rgba(8,14,24,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:30}
+.modal.on{display:flex}
+.mbox{background:var(--surface);border-radius:18px;max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.mhead{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mhead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbody{padding:16px;overflow:auto;display:grid;place-items:center;min-height:200px}
+.mbody img,.mbody video{max-width:100%;max-height:70vh;border-radius:10px}
+.mbody audio{width:100%}
+.mbody iframe{width:100%;height:70vh;border:0;border-radius:10px;background:#fff}
+.mbody pre{width:100%;margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+.auth{max-width:420px;margin:8vh auto 0;padding:28px;display:flex;flex-direction:column;gap:12px}
+.auth h2{margin:0;font-size:26px;letter-spacing:-.02em}
+.auth input{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px}
+.auth .row{display:flex;gap:8px}.auth .row .btn{flex:1}
+.msg{font-size:13.5px;color:var(--muted);min-height:20px;margin:0}
+.msg.bad{color:#e03131}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.who span{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Lumbung</h1>
+      <p class="sub">Simpan file apa saja, dari foto sampai video berukuran besar.</p>
+    </div>
+    <div class="who">
+      <span id="email" hidden></span>
+      <button class="btn ghost" id="logout" type="button" hidden>Keluar</button>
+      <button class="btn ghost" id="theme" type="button">Ganti tema</button>
+    </div>
+  </header>
+
+  <section class="panel auth" id="auth" hidden>
+    <h2>Masuk ke Lumbung</h2>
+    <input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+    <input id="pw" type="password" placeholder="Kata sandi (minimal 6 karakter)" autocomplete="current-password" aria-label="Kata sandi">
+    <div class="row"><button class="btn" id="login" type="button">Masuk</button><button class="btn ghost" id="signup" type="button">Daftar</button></div>
+    <p class="msg" id="amsg" aria-live="polite"></p>
+  </section>
+
+  <div id="app" hidden>
+  <section class="top">
+    <div class="panel drop" id="drop" tabindex="0" role="button" aria-label="Unggah file">
+      <b>Tarik file ke sini</b>
+      <span>Boleh banyak file sekaligus. File besar diunggah per potongan 6 MB dan otomatis dilanjutkan jika koneksi putus.</span>
+      <button class="btn" type="button" id="pick">Pilih file</button>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <div class="panel store">
+      <div class="big"><span id="used">0 B</span> <small id="quota"></small></div>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <div class="legend" id="legend"></div>
+      <p class="note">File tersimpan di cloud dan hanya bisa dibuka oleh akun Anda, dari perangkat mana pun.</p>
+    </div>
+  </section>
+
+  <div class="bartool">
+    <input class="search" id="q" type="search" placeholder="Cari nama file" aria-label="Cari nama file">
+    <div class="chips" id="chips"></div>
+    <select id="sort" aria-label="Urutkan">
+      <option value="new">Terbaru</option>
+      <option value="old">Terlama</option>
+      <option value="big">Terbesar</option>
+      <option value="name">Nama A–Z</option>
+    </select>
+    <div class="seg">
+      <button type="button" id="vGrid" aria-pressed="true">Kisi</button>
+      <button type="button" id="vList" aria-pressed="false">Daftar</button>
+    </div>
+  </div>
+  <main id="main"></main>
+  </div>
+</div>
+
+<div class="queue" id="queue" aria-live="polite"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="mbox">
+    <div class="mhead"><b id="mname"></b><button class="btn ghost" id="mdl" type="button">Unduh</button><button class="btn" id="mclose" type="button">Tutup</button></div>
+    <div class="mbody" id="mbody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const SUPA_URL="https://dfybelxibfyjicossnup.supabase.co";
+const SUPA_KEY="sb_publishable_Kfo7UfZywL3NENdlLFEPXQ_vFhg5aIy";
+const BUCKET="files";
+const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda upgrade.
+const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+const $=s=>document.querySelector(s);
+const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
+let files=[],thumbs={},filter="all",view="grid",user=null,curMeta=null;
+
+function fmt(b){
+  if(b<1024)return b+" B";
+  const u=["KB","MB","GB","TB"];let i=-1;
+  do{b/=1024;i++}while(b>=1024&&i<3);
+  return b.toFixed(b<10?2:1).replace(/\.0+$/,"")+" "+u[i];
+}
+function ext(n){const m=/\.([^.]+)$/.exec(n);return m?m[1].toLowerCase():""}
+function cat(m){
+  const t=m.mime||"",e=ext(m.name);
+  if(t.startsWith("image/"))return"img";
+  if(t.startsWith("video/"))return"vid";
+  if(t.startsWith("audio/"))return"aud";
+  if(t==="application/pdf"||t.startsWith("text/")||["doc","docx","xls","xlsx","ppt","pptx","pdf","txt","md","csv","json","odt","rtf"].includes(e))return"doc";
+  return"oth";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function date(ts){return new Date(ts).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}
+function toast(t,bad){const q=document.createElement("div");q.className="q"+(bad?" err":"");q.textContent=t;$("#queue").appendChild(q);setTimeout(()=>q.remove(),6000)}
+function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)}
+
+/* ---------- auth ---------- */
+function amsg(t,bad){const m=$("#amsg");m.textContent=t;m.className="msg"+(bad?" bad":"")}
+async function doAuth(kind){
+  const email=$("#em").value.trim(),password=$("#pw").value;
+  if(!email||password.length<6){amsg("Isi email dan kata sandi minimal 6 karakter.",true);return}
+  amsg("Memproses…");
+  const r=kind==="in"?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
+  if(r.error){amsg(r.error.message,true);return}
+  if(kind==="up"&&!r.data.session)amsg("Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.");
+}
+$("#login").onclick=()=>doAuth("in");
+$("#signup").onclick=()=>doAuth("up");
+$("#pw").onkeydown=e=>{if(e.key==="Enter")doAuth("in")};
+$("#logout").onclick=()=>sb.auth.signOut();
+sb.auth.onAuthStateChange((_e,session)=>{
+  const was=user&&user.id;user=session?session.user:null;
+  $("#auth").hidden=!!user;$("#app").hidden=!user;$("#logout").hidden=!user;
+  $("#email").hidden=!user;$("#email").textContent=user?user.email:"";
+  if(user&&user.id!==was)setTimeout(load,0);
+  if(!user){files=[];thumbs={}}
+});
+
+/* ---------- data ---------- */
+async function load(){
+  const {data,error}=await sb.from("files").select("*").order("created_at",{ascending:false});
+  if(error){toast("Gagal memuat daftar file: "+error.message,true);return}
+  files=data||[];
+  const imgs=files.filter(m=>cat(m)==="img"&&!thumbs[m.path]);
+  if(imgs.length){
+    const {data:s}=await sb.storage.from(BUCKET).createSignedUrls(imgs.map(m=>m.path),3600);
+    (s||[]).forEach(x=>{if(x.signedUrl)thumbs[x.path]=x.signedUrl});
+  }
+  renderChips();render();renderStore();
+}
+function upload(file){
+  return new Promise(async resolve=>{
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){resolve();return}
+    const path=user.id+"/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
+    const q=document.createElement("div");q.className="q";
+    q.innerHTML='<div class="n"></div><div class="pb"><i></i></div>';
+    q.firstChild.textContent="Mengunggah "+file.name;
+    $("#queue").appendChild(q);
+    const up=new tus.Upload(file,{
+      endpoint:SUPA_URL+"/storage/v1/upload/resumable",
+      retryDelays:[0,2000,5000,10000,20000],
+      headers:{authorization:"Bearer "+session.access_token,apikey:SUPA_KEY},
+      uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
+      metadata:{bucketName:BUCKET,objectName:path,contentType:file.type||"application/octet-stream",cacheControl:"3600"},
+      chunkSize:6*1024*1024,
+      onProgress:(a,b)=>{const p=Math.round(a/b*100);q.querySelector("i").style.width=p+"%";q.firstChild.textContent="Mengunggah "+file.name+" ("+p+"%)"},
+      onError:err=>{
+        const st=err.originalResponse&&err.originalResponse.getStatus&&err.originalResponse.getStatus();
+        q.classList.add("err");
+        q.firstChild.textContent=st===413?file.name+" melebihi batas ukuran file di pengaturan Storage Supabase.":"Gagal mengunggah "+file.name+". Periksa koneksi lalu coba lagi.";
+        setTimeout(()=>q.remove(),8000);resolve();
+      },
+      onSuccess:async()=>{
+        const {error}=await sb.from("files").insert({name:file.name,size:file.size,mime:file.type||null,path});
+        if(error){q.classList.add("err");q.firstChild.textContent="File terunggah tetapi gagal dicatat: "+error.message}
+        else{q.firstChild.textContent="Tersimpan: "+file.name;setTimeout(()=>q.remove(),2500)}
+        await load();resolve();
+      }
+    });
+    up.start();
+  });
+}
+async function addAll(fl){for(const f of fl)await upload(f)}
+async function signed(m,opts){
+  const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(m.path,3600,opts);
+  if(error)throw error;return data.signedUrl;
+}
+async function download(m){
+  try{const u=await signed(m,{download:m.name});const a=document.createElement("a");a.href=u;document.body.appendChild(a);a.click();a.remove()}
+  catch(e){toast("Unduhan gagal. Coba lagi.",true)}
+}
+async function remove(m){
+  const r=await sb.storage.from(BUCKET).remove([m.path]);
+  if(r.error){toast("Gagal menghapus file.",true);return}
+  await sb.from("files").delete().eq("id",m.id);
+  await load();
+}
+
+/* ---------- tampilan ---------- */
+function render(){
+  const term=$("#q").value.trim().toLowerCase();
+  let arr=files.filter(m=>(filter==="all"||cat(m)===filter)&&m.name.toLowerCase().includes(term));
+  const s=$("#sort").value;
+  arr.sort((a,b)=>s==="new"?new Date(b.created_at)-new Date(a.created_at):s==="old"?new Date(a.created_at)-new Date(b.created_at):s==="big"?b.size-a.size:a.name.localeCompare(b.name));
+  const main=$("#main");main.className=view==="list"?"list":"";
+  if(!arr.length){
+    main.innerHTML='<div class="empty">'+(files.length?"Tidak ada file yang cocok dengan pencarian ini.":"Belum ada file. Tarik file ke kotak di atas atau pilih file untuk mulai menyimpan.")+"</div>";return;
+  }
+  main.innerHTML='<div class="grid">'+arr.map(m=>{
+    const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
+    return '<article class="card" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+      +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
+      +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+'</div></div>'
+      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button><button class="del" data-a="del" type="button">Hapus</button></div></article>';
+  }).join("")+"</div>";
+}
+function renderChips(){
+  const counts={all:files.length};
+  files.forEach(m=>{const c=cat(m);counts[c]=(counts[c]||0)+1});
+  $("#chips").innerHTML=[["all","Semua"],...Object.entries(CATS).map(([k,v])=>[k,v.n])]
+    .filter(([k])=>k==="all"||counts[k])
+    .map(([k,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+n+" "+(counts[k]||0)+"</button>").join("");
+}
+function renderStore(){
+  const sums={img:0,vid:0,aud:0,doc:0,oth:0};let total=0;
+  files.forEach(m=>{sums[cat(m)]+=m.size;total+=m.size});
+  $("#used").textContent=fmt(total);
+  $("#quota").textContent="terpakai dari "+fmt(PLAN_QUOTA);
+  const base=Math.max(PLAN_QUOTA,total);
+  $("#bar").innerHTML=Object.keys(sums).map(k=>'<i style="width:'+(sums[k]/base*100)+'%;background:var('+CATS[k].c+')"></i>').join("");
+  $("#legend").innerHTML=Object.keys(sums).map(k=>'<span><em style="background:var('+CATS[k].c+')"></em>'+CATS[k].n+"<b>"+fmt(sums[k])+"</b></span>").join("");
+}
+
+/* ---------- pratinjau ---------- */
+async function openPreview(m){
+  curMeta=m;$("#mname").textContent=m.name;
+  const body=$("#mbody");body.textContent="Memuat…";$("#modal").classList.add("on");
+  try{
+    const u=await signed(m);if(curMeta!==m)return;
+    const c=cat(m);body.textContent="";let el;
+    if(c==="img"){el=document.createElement("img");el.alt=m.name}
+    else if(c==="vid"){el=document.createElement("video");el.controls=true}
+    else if(c==="aud"){el=document.createElement("audio");el.controls=true}
+    else if(m.mime==="application/pdf"){el=document.createElement("iframe")}
+    else if(((m.mime||"").startsWith("text/")||["txt","md","csv","json"].includes(ext(m.name)))&&m.size<2*1024*1024){
+      el=document.createElement("pre");el.textContent=await (await fetch(u)).text();body.appendChild(el);return;
+    }else{body.textContent="Pratinjau tidak tersedia untuk jenis file ini ("+fmt(m.size)+"). Gunakan tombol Unduh.";return}
+    el.src=u;body.appendChild(el);
+  }catch(e){body.textContent="File tidak dapat dibuka."}
+}
+function closePreview(){$("#modal").classList.remove("on");$("#mbody").textContent="";curMeta=null}
+
+/* ---------- event ---------- */
+const drop=$("#drop"),inp=$("#file");
+$("#pick").onclick=e=>{e.stopPropagation();inp.click()};
+drop.onclick=()=>inp.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
+inp.onchange=()=>{addAll([...inp.files]);inp.value=""};
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>addAll([...e.dataTransfer.files]));
+window.addEventListener("dragover",e=>e.preventDefault());
+window.addEventListener("drop",e=>e.preventDefault());
+$("#q").oninput=render;$("#sort").onchange=render;
+$("#chips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;renderChips();render()}};
+$("#vGrid").onclick=()=>{view="grid";$("#vGrid").setAttribute("aria-pressed","true");$("#vList").setAttribute("aria-pressed","false");render()};
+$("#vList").onclick=()=>{view="list";$("#vList").setAttribute("aria-pressed","true");$("#vGrid").setAttribute("aria-pressed","false");render()};
+$("#main").addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const card=b.closest(".card");const m=files.find(x=>x.id===card.dataset.id);if(!m)return;
+  const a=b.dataset.a;
+  if(a==="open")openPreview(m);
+  else if(a==="dl")download(m);
+  else if(a==="del"){
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin hapus?";setTimeout(()=>{b.dataset.sure="";b.textContent="Hapus"},3000);return}
+    remove(m);
+  }
+});
+$("#main").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("thumb"))e.target.click()});
+$("#mclose").onclick=closePreview;
+$("#mdl").onclick=()=>curMeta&&download(curMeta);
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closePreview()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePreview()});
+$("#theme").onclick=()=>{
+  const r=document.documentElement;
+  const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  r.dataset.theme=dark?"light":"dark";
+};
+})();
+</script>
+</body>
+</html>
