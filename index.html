@@ -116,21 +116,11 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:999p
       <p class="sub">Simpan file apa saja, dari foto sampai video berukuran besar.</p>
     </div>
     <div class="who">
-      <span id="email" hidden></span>
-      <button class="btn ghost" id="logout" type="button" hidden>Keluar</button>
       <button class="btn ghost" id="theme" type="button">Ganti tema</button>
     </div>
   </header>
 
-  <section class="panel auth" id="auth" hidden>
-    <h2>Masuk ke Lumbung</h2>
-    <input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
-    <input id="pw" type="password" placeholder="Kata sandi (minimal 6 karakter)" autocomplete="current-password" aria-label="Kata sandi">
-    <div class="row"><button class="btn" id="login" type="button">Masuk</button><button class="btn ghost" id="signup" type="button">Daftar</button></div>
-    <p class="msg" id="amsg" aria-live="polite"></p>
-  </section>
-
-  <div id="app" hidden>
+  <div id="app">
   <section class="top">
     <div class="panel drop" id="drop" tabindex="0" role="button" aria-label="Unggah file">
       <b>Tarik file ke sini</b>
@@ -142,7 +132,7 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:999p
       <div class="big"><span id="used">0 B</span> <small id="quota"></small></div>
       <div class="bar" id="bar" aria-hidden="true"></div>
       <div class="legend" id="legend"></div>
-      <p class="note">File tersimpan di cloud dan hanya bisa dibuka oleh akun Anda, dari perangkat mana pun.</p>
+      <p class="note">File tersimpan di cloud dan bisa dibuka dari perangkat mana pun. Tanpa login, siapa saja yang memegang halaman ini bisa melihat dan menghapus file.</p>
     </div>
   </section>
 
@@ -182,7 +172,7 @@ const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda 
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
-let files=[],thumbs={},filter="all",view="grid",user=null,curMeta=null;
+let files=[],thumbs={},filter="all",view="grid",curMeta=null;
 
 function fmt(b){
   if(b<1024)return b+" B";
@@ -204,27 +194,8 @@ function date(ts){return new Date(ts).toLocaleDateString("id-ID",{day:"numeric",
 function toast(t,bad){const q=document.createElement("div");q.className="q"+(bad?" err":"");q.textContent=t;$("#queue").appendChild(q);setTimeout(()=>q.remove(),6000)}
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)}
 
-/* ---------- auth ---------- */
-function amsg(t,bad){const m=$("#amsg");m.textContent=t;m.className="msg"+(bad?" bad":"")}
-async function doAuth(kind){
-  const email=$("#em").value.trim(),password=$("#pw").value;
-  if(!email||password.length<6){amsg("Isi email dan kata sandi minimal 6 karakter.",true);return}
-  amsg("Memproses…");
-  const r=kind==="in"?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
-  if(r.error){amsg(r.error.message,true);return}
-  if(kind==="up"&&!r.data.session)amsg("Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.");
-}
-$("#login").onclick=()=>doAuth("in");
-$("#signup").onclick=()=>doAuth("up");
-$("#pw").onkeydown=e=>{if(e.key==="Enter")doAuth("in")};
-$("#logout").onclick=()=>sb.auth.signOut();
-sb.auth.onAuthStateChange((_e,session)=>{
-  const was=user&&user.id;user=session?session.user:null;
-  $("#auth").hidden=!!user;$("#app").hidden=!user;$("#logout").hidden=!user;
-  $("#email").hidden=!user;$("#email").textContent=user?user.email:"";
-  if(user&&user.id!==was)setTimeout(load,0);
-  if(!user){files=[];thumbs={}}
-});
+/* ---------- mulai ---------- */
+setTimeout(load,0);
 
 /* ---------- data ---------- */
 async function load(){
@@ -240,9 +211,7 @@ async function load(){
 }
 function upload(file){
   return new Promise(async resolve=>{
-    const {data:{session}}=await sb.auth.getSession();
-    if(!session){resolve();return}
-    const path=user.id+"/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
+    const path="shared/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
     const q=document.createElement("div");q.className="q";
     q.innerHTML='<div class="n"></div><div class="pb"><i></i></div>';
     q.firstChild.textContent="Mengunggah "+file.name;
@@ -250,7 +219,7 @@ function upload(file){
     const up=new tus.Upload(file,{
       endpoint:SUPA_URL+"/storage/v1/upload/resumable",
       retryDelays:[0,2000,5000,10000,20000],
-      headers:{authorization:"Bearer "+session.access_token,apikey:SUPA_KEY},
+      headers:{authorization:"Bearer "+SUPA_KEY,apikey:SUPA_KEY},
       uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
       metadata:{bucketName:BUCKET,objectName:path,contentType:file.type||"application/octet-stream",cacheControl:"3600"},
       chunkSize:6*1024*1024,
