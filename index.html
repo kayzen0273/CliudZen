@@ -623,11 +623,11 @@ function dialog(o){
       if(o.password){
         const w=document.createElement("div");w.className="pw";
         const eb=document.createElement("button");eb.type="button";eb.className="eye";
-        eb.setAttribute("aria-label","Tampilkan kata sandi");eb.setAttribute("aria-pressed","false");eb.innerHTML=EYE;
+        eb.setAttribute("aria-label","Tampilkan kata sandi");eb.setAttribute("aria-pressed","false");eb.innerHTML=EYEOFF;
         eb.onclick=()=>{
           const show=inp.type==="password";
           inp.type=show?"text":"password";
-          eb.innerHTML=show?EYEOFF:EYE;
+          eb.innerHTML=show?EYE:EYEOFF;
           eb.setAttribute("aria-pressed",String(show));
           eb.setAttribute("aria-label",show?"Sembunyikan kata sandi":"Tampilkan kata sandi");
           inp.focus();
