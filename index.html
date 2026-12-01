@@ -152,7 +152,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .sharedbar{padding:12px 18px;border-radius:18px;background:var(--clay);box-shadow:var(--puff-s);font-family:"Fredoka","Nunito",sans-serif;font-size:18px;margin-bottom:12px}
 .shared .shell{grid-template-columns:1fr;max-width:1100px}
 .shared .side,.shared .search{display:none}
-.shared.noup #newf,.shared.noup #newn,.shared.noup #pick{display:none}
+.shared.noup #newf,.shared.noup #newn,.shared.noup #pick,.shared.noup #pickd{display:none}
 .shared .crumbs i:first-child{display:none}
 .fico{position:relative}
 .lk{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;flex:none}
@@ -182,7 +182,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
   .pathbar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-bottom:12px}
   .pathbar .crumbs{flex:none;min-height:42px;align-items:center}
   .pathbar .search{grid-column:1/-1;flex:none;width:100%}
-  .pbtns{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .pbtns{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .pbtns .btn{width:100%;padding:10px 4px;font-size:13px;white-space:nowrap}
   .shared.noup .pbtns{display:none}
   .bartool{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:18px}
@@ -216,9 +216,11 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
       <div class="pbtns">
         <button class="btn ghost sm" id="newf" type="button">Folder baru</button>
         <button class="btn ghost sm" id="newn" type="button">Catatan baru</button>
-        <button class="btn sm" id="pick" type="button">Unggah</button>
+        <button class="btn sm" id="pick" type="button">Unggah file</button>
+        <button class="btn sm" id="pickd" type="button">Unggah folder</button>
       </div>
       <input type="file" id="file" multiple hidden>
+      <input type="file" id="dirin" webkitdirectory multiple hidden>
     </div>
     <div class="bartool">
       <div class="chips" id="chips"></div>
@@ -417,13 +419,14 @@ function prune(){
   return dropped;
 }
 function go(id){cur=id||null;const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
-function upload(file,fid){
+function upload(file,fid,opts){
+  const quiet=!!(opts&&opts.quiet);
   return new Promise(async resolve=>{
     const path="shared/"+uid()+"-"+file.name.replace(/[^\w.\-]+/g,"_");
     const q=document.createElement("div");q.className="q";
     q.innerHTML='<div class="n"></div><div class="pb"><i></i></div>';
     q.firstChild.textContent="Mengunggah "+file.name;
-    $("#queue").appendChild(q);
+    if(!quiet)$("#queue").appendChild(q);
     const up=new tus.Upload(file,{
       endpoint:SUPA_URL+"/storage/v1/upload/resumable",
       retryDelays:[0,2000,5000,10000,20000],
@@ -431,12 +434,12 @@ function upload(file,fid){
       uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
       metadata:{bucketName:BUCKET,objectName:path,contentType:file.type||"application/octet-stream",cacheControl:"3600"},
       chunkSize:6*1024*1024,
-      onProgress:(a,b)=>{const p=Math.round(a/b*100);q.querySelector("i").style.width=p+"%";q.firstChild.textContent="Mengunggah "+file.name+" ("+p+"%)"},
+      onProgress:(a,b)=>{const p=Math.round(a/b*100);q.querySelector("i").style.width=p+"%";q.firstChild.textContent="Mengunggah "+file.name+" ("+p+"%)";if(opts&&opts.prog)opts.prog(p)},
       onError:err=>{
         const st=err.originalResponse&&err.originalResponse.getStatus&&err.originalResponse.getStatus();
         q.classList.add("err");
         q.firstChild.textContent=st===413?file.name+" melebihi batas ukuran file di pengaturan Storage Supabase.":"Gagal mengunggah "+file.name+". Periksa koneksi lalu coba lagi.";
-        setTimeout(()=>q.remove(),8000);resolve();
+        setTimeout(()=>q.remove(),8000);resolve(false);
       },
       onSuccess:async()=>{
         const ins=await sb.from("files").insert({name:file.name,size:file.size,mime:file.type||null,path,folder_id:fid||null}).select("id").single();
@@ -446,11 +449,83 @@ function upload(file,fid){
         }
         if(error){q.classList.add("err");q.firstChild.textContent="File terunggah tetapi gagal dicatat: "+error.message}
         else{q.firstChild.textContent="Tersimpan: "+file.name;setTimeout(()=>q.remove(),2500)}
-        await load();resolve();
+        if(!quiet)await load();
+        resolve(!error);
       }
     });
     up.start();
   });
+}
+async function walkEntries(ents){
+  const out=[];
+  async function walk(en,prefix){
+    if(en.isFile){
+      const f=await new Promise(r=>en.file(r,()=>r(null)));
+      if(f)out.push({file:f,path:prefix+en.name});
+    }else{
+      out.push({dir:true,path:prefix+en.name});
+      const rd=en.createReader();let batch;
+      do{
+        batch=await new Promise(r=>rd.readEntries(r,()=>r([])));
+        for(const c of batch)await walk(c,prefix+en.name+"/");
+      }while(batch.length);
+    }
+  }
+  for(const en of ents)await walk(en,"");
+  return out;
+}
+async function uploadTree(list,base){
+  base=base===undefined?cur:base;
+  if(base&&needLock(base))return toast("Buka kunci folder tujuan dulu.",true);
+  list=list.filter(x=>x.dir||!/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(x.file.name));
+  const dirs=new Set();
+  list.forEach(x=>{const p=x.path.split("/"),n=x.dir?p.length:p.length-1;for(let i=1;i<=n;i++)dirs.add(p.slice(0,i).join("/"))});
+  const fl=list.filter(x=>x.file);
+  if(!dirs.size&&!fl.length)return;
+  const label=[...dirs][0]?[...dirs][0].split("/")[0]:"file";
+  const q=document.createElement("div");q.className="q";
+  q.innerHTML='<div class="n"></div><div class="pb"><i></i></div>';
+  $("#queue").appendChild(q);
+  const say=t=>{q.firstChild.textContent=t};
+  say("Menyiapkan folder \u201c"+label+"\u201d\u2026");
+  const map={"":base||null};
+  const order=[...dirs].sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b));
+  for(const d of order){
+    const parts=d.split("/"),name=parts[parts.length-1],parent=map[parts.slice(0,-1).join("/")];
+    let f=kids(parent).find(k=>k.name===name);
+    if(!f){
+      const r=await sb.from("folders").insert({name,parent_id:parent||null}).select("*").single();
+      if(r.error){q.classList.add("err");say("Gagal membuat folder \u201c"+name+"\u201d. Folder tujuan mungkin terkunci.");setTimeout(()=>q.remove(),8000);return}
+      f=r.data;folders.push(f);
+    }
+    map[d]=f.id;
+  }
+  const n=fl.length,pcts=new Array(n).fill(0);let done=0,failed=0,idx=0;
+  const paint=()=>{
+    const sum=pcts.reduce((a,b)=>a+b,0)/Math.max(1,n);
+    q.querySelector("i").style.width=Math.round(sum)+"%";
+    say("Mengunggah \u201c"+label+"\u201d: "+done+" dari "+n+" file");
+  };
+  paint();
+  const worker=async()=>{
+    while(idx<n){
+      const i=idx++,x=fl[i],parts=x.path.split("/");
+      const ok=await upload(x.file,map[parts.slice(0,-1).join("/")],{quiet:true,prog:p=>{pcts[i]=p;paint()}});
+      pcts[i]=100;if(!ok)failed++;done++;paint();
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  if(base)expanded.add(base);
+  if(failed){q.classList.add("err");say(failed+" dari "+n+" file gagal diunggah.");setTimeout(()=>q.remove(),9000)}
+  else{say("Folder \u201c"+label+"\u201d selesai: "+n+" file.");setTimeout(()=>q.remove(),3500)}
+  await load();
+}
+async function handleDirPick(fl){
+  if(!fl.length)return;
+  if(fl.some(f=>f.webkitRelativePath)){return uploadTree(fl.map(f=>({file:f,path:f.webkitRelativePath})))}
+  const name=await dialog({title:"Unggah ke folder baru",text:"Browser ini tidak bisa memilih satu folder utuh. Semua file yang Anda pilih akan dimasukkan ke satu folder baru.",input:"Folder baru",ok:"Unggah"});
+  if(!name)return;
+  uploadTree(fl.map(f=>({file:f,path:name+"/"+f.name})));
 }
 async function addAll(fl,fid){fid=fid===undefined?cur:fid;if(fid&&needLock(fid))return toast("Buka kunci folder tujuan dulu.",true);for(const f of fl)await upload(f,fid)}
 async function signed(m,opts){
@@ -795,6 +870,9 @@ function closePreview(){$("#modal").classList.remove("on");$("#mbody").textConte
 /* ---------- event ---------- */
 const inp=$("#file");
 $("#pick").onclick=()=>inp.click();
+const dirin=$("#dirin");
+$("#pickd").onclick=()=>dirin.click();
+dirin.onchange=()=>{const fl=[...dirin.files];dirin.value="";handleDirPick(fl)};
 inp.onchange=()=>{addAll([...inp.files]);inp.value=""};
 $("#newf").onclick=async()=>{
   const n=await dialog({title:"Folder baru",input:"",ok:"Buat"});
@@ -832,6 +910,8 @@ window.addEventListener("drop",e=>{
   e.preventDefault();if(RO())return;dn=0;$("#veil").classList.remove("on");clearDt();
   const t=dropT(e),dest=t?(t.dataset.drop||null):cur;
   if(dragged){const d=dragged;dragged=null;if(t)doMove(d.kind,d.id,dest);return}
+  const ents=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(ents.some(x=>x.isDirectory)){walkEntries(ents).then(list=>uploadTree(list,dest));return}
   const fl=[...e.dataTransfer.files];if(fl.length)addAll(fl,dest);
 });
 $("#q").oninput=render;$("#sort").onchange=render;
