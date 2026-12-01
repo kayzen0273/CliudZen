@@ -334,7 +334,7 @@ const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)de
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);if(SH)h.set("x-zen-share",SH);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},note:{n:"Catatan",c:"--c-note"},oth:{n:"Lainnya",c:"--c-oth"}};
-let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
+let usage=null,files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
 
 function fmt(b){
   if(b<1024)return b+" B";
@@ -372,6 +372,7 @@ async function load(){
   const [a,b]=await Promise.all([sb.from("files").select("*").order("created_at",{ascending:false}),sb.from("folders").select("*").order("name")]);
   if(a.error||b.error){toast("Gagal memuat data: "+(a.error||b.error).message,true);return}
   files=a.data||[];folders=b.data||[];
+  try{const u=await sb.rpc("storage_usage");usage=(u.error||!Array.isArray(u.data))?null:u.data}catch(_){usage=null}
   if(cur&&!fById(cur))cur=null;
   await loadThumbs();
   renderAll();
@@ -665,7 +666,8 @@ function renderChips(){
 }
 function renderStore(){
   const sums={img:0,vid:0,aud:0,doc:0,note:0,oth:0};let total=0;
-  files.forEach(m=>{sums[cat(m)]+=m.size;total+=m.size});
+  const src=(!SH&&usage)?usage.map(u=>({mime:u.mime,name:"x"+(u.ext?"."+u.ext:""),size:Number(u.size)||0})):files;
+  src.forEach(m=>{sums[cat(m)]+=m.size;total+=m.size});
   $("#used").textContent=fmt(total);
   $("#quota").textContent="terpakai dari "+fmt(PLAN_QUOTA);
   const base=Math.max(PLAN_QUOTA,total);
