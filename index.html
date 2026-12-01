@@ -168,6 +168,12 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .ctx .danger:hover{color:#d6336c}
 .dbody{padding:0 18px 6px;overflow:auto}
 .dbody p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.pw{position:relative}
+.dbody .pw input{padding-right:52px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--clay);color:var(--muted);box-shadow:var(--puff-s);padding:0}
+.eye:active{box-shadow:var(--well)}
+.eye[aria-pressed="true"]{color:var(--accent)}
+.eye svg{width:18px;height:18px}
 .dbody input{width:100%;border:0;background:var(--bg);box-shadow:var(--well);border-radius:14px;padding:10px 14px;font-weight:700}
 .dfoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px}
 .pk{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:3px}
@@ -605,13 +611,30 @@ function renderStore(){
 }
 
 /* ---------- folder & aksi ---------- */
+const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function dialog(o){
   return new Promise(res=>{
     const d=$("#dlg"),b=$("#db");$("#dt").textContent=o.title;b.textContent="";
     let inp=null,pv;
     if(o.text){const p=document.createElement("p");p.textContent=o.text;b.appendChild(p)}
     if(o.node)b.appendChild(o.node);
-    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;if(o.readonly)inp.readOnly=true;inp.maxLength=120;inp.setAttribute("aria-label",o.title);b.appendChild(inp)}
+    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;if(o.readonly)inp.readOnly=true;inp.maxLength=120;inp.setAttribute("aria-label",o.title);
+      if(o.password){
+        const w=document.createElement("div");w.className="pw";
+        const eb=document.createElement("button");eb.type="button";eb.className="eye";
+        eb.setAttribute("aria-label","Tampilkan kata sandi");eb.setAttribute("aria-pressed","false");eb.innerHTML=EYE;
+        eb.onclick=()=>{
+          const show=inp.type==="password";
+          inp.type=show?"text":"password";
+          eb.innerHTML=show?EYEOFF:EYE;
+          eb.setAttribute("aria-pressed",String(show));
+          eb.setAttribute("aria-label",show?"Sembunyikan kata sandi":"Tampilkan kata sandi");
+          inp.focus();
+        };
+        w.appendChild(inp);w.appendChild(eb);b.appendChild(w);
+      }else b.appendChild(inp);
+    }
     if(o.pick){
       const l=document.createElement("div");l.className="pk";
       o.pick.forEach(p=>{const x=document.createElement("button");x.type="button";x.textContent=p.label+(p.cur?" (saat ini)":"");x.style.paddingLeft=(10+p.depth*16)+"px";
