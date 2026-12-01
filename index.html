@@ -253,6 +253,33 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
   .chip{flex:none}
   .bartool select{width:100%}
 }
+.card{position:relative}
+.ck{position:absolute;top:10px;left:10px;z-index:4;width:24px;height:24px;border-radius:8px;border:0;background:var(--clay);box-shadow:var(--puff-s);display:none;padding:0}
+.selmode .ck{display:block}
+.card.sel .ck{background:linear-gradient(145deg,var(--accent-hi),var(--accent))}
+.card.sel .ck::after{content:"";position:absolute;left:8px;top:3px;width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.card.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.list .ck{position:static;margin:0 0 0 10px;flex:none}
+.nrow{display:flex;align-items:center;gap:4px}
+.nrow .name{flex:1;min-width:0}
+.star{flex:none;border:0;background:transparent;padding:0 2px;font-size:17px;line-height:1;color:var(--muted)}
+.star[aria-pressed="true"]{color:#f5a623}
+.star:hover{color:#f5a623}
+.card.photo .star{color:rgba(255,255,255,.85)}
+.card.photo .star[aria-pressed="true"]{color:#ffd166}
+.tgs{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.tg{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:99px;background:rgba(108,92,231,.14);color:var(--accent);white-space:nowrap}
+.card.photo .tg{background:rgba(255,255,255,.25);color:#fff}
+#selbtn[aria-pressed="true"]{box-shadow:var(--well);color:var(--accent)}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:22;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);overflow-x:auto;padding:10px 14px;background:var(--clay);border-radius:22px;box-shadow:var(--puff),0 14px 40px -10px rgba(70,55,140,.45)}
+.selbar .cnt{font-weight:800;font-size:13px;white-space:nowrap;color:var(--accent);padding:0 4px}
+.selbar .btn{flex:none;white-space:nowrap}
+.hasplayer .selbar{bottom:calc(190px + env(safe-area-inset-bottom,0px))}
+.selmode .shell{padding-bottom:96px}
+.selmode .queue{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.selmode.hasplayer .shell{padding-bottom:270px}
+.selmode.hasplayer .queue{bottom:calc(266px + env(safe-area-inset-bottom,0px))}
+@media(max-width:820px){.bartool #selbtn{grid-column:1/-1}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -291,11 +318,13 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
         <option value="old">Terlama</option>
         <option value="big">Terbesar</option>
         <option value="name">Nama A ke Z</option>
+        <option value="fav">Favorit dulu</option>
       </select>
       <div class="seg">
         <button type="button" id="vGrid" aria-pressed="true">Kisi</button>
         <button type="button" id="vList" aria-pressed="false">Daftar</button>
       </div>
+      <button class="btn ghost sm" id="selbtn" type="button" aria-pressed="false">Pilih</button>
     </div>
     <main id="main"></main>
   </section>
@@ -310,6 +339,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
   <div class="pl-seek"><span id="plcur">0:00</span><input type="range" id="plseek" min="0" max="1000" value="0" aria-label="Posisi lagu"><span id="pldur">0:00</span></div>
   <audio id="aud" preload="metadata"></audio>
 </div>
+<div class="selbar" id="selbar" role="toolbar" aria-label="Aksi item terpilih" hidden><span class="cnt" id="selcnt" aria-live="polite">0 dipilih</span><button class="btn ghost sm" data-sb="all" type="button">Semua</button><button class="btn ghost sm" data-sb="fav" type="button">★ Favorit</button><button class="btn ghost sm" data-sb="tag" type="button">Tag</button><button class="btn ghost sm" data-sb="mv" type="button">Pindah</button><button class="btn sm" data-sb="zip" type="button">Unduh ZIP</button><button class="btn danger sm" data-sb="del" type="button">Hapus</button><button class="btn ghost sm" data-sb="x" type="button">Selesai</button></div>
 <div class="queue" id="queue" aria-live="polite"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="mbox">
@@ -334,7 +364,7 @@ const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)de
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);if(SH)h.set("x-zen-share",SH);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
 const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},note:{n:"Catatan",c:"--c-note"},oth:{n:"Lainnya",c:"--c-oth"}};
-let usage=null,files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
+let usage=null,selMode=false,sel=new Set(),vfolders=[],files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
 
 function fmt(b){
   if(b<1024)return b+" B";
@@ -487,7 +517,7 @@ function prune(){
   for(const id of Object.keys(tokens)){if(!keep.has(id)){endSess(tokens[id].t);delete tokens[id];dropped=true}}
   return dropped;
 }
-function go(id){cur=id||null;const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
+function go(id){cur=id||null;sel.clear();const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
 function upload(file,fid,opts){
   const quiet=!!(opts&&opts.quiet);
   return new Promise(async resolve=>{
@@ -613,32 +643,53 @@ async function remove(m){
 }
 
 /* ---------- tampilan ---------- */
+const itemTags=x=>x.tags||[];
+const keyOf=(kind,id)=>(kind==="folder"?"d:":"f:")+id;
+function passFilter(x,isFile){
+  if(filter==="all")return true;
+  if(filter==="fav")return !!x.fav;
+  if(filter.startsWith("tag:")){const t=filter.slice(4).toLowerCase();return itemTags(x).some(g=>g.toLowerCase()===t)}
+  return isFile&&cat(x)===filter;
+}
+function starBtn(x){
+  if(RO())return x.fav?'<span class="star" aria-label="Favorit" style="pointer-events:none">★</span>':"";
+  return '<button class="star" type="button" data-a="fav" aria-pressed="'+!!x.fav+'" aria-label="'+(x.fav?"Hapus dari favorit":"Tandai favorit")+'">'+(x.fav?"★":"☆")+'</button>';
+}
+function tagsHtml(x){
+  const t=itemTags(x);if(!t.length)return"";
+  return '<div class="tgs">'+t.slice(0,2).map(g=>'<span class="tg">'+esc(g)+'</span>').join("")+(t.length>2?'<span class="tg">+'+(t.length-2)+'</span>':"")+'</div>';
+}
+const CK='<button class="ck" type="button" data-a="ck" aria-label="Pilih"></button>';
 function render(){
   const term=$("#q").value.trim().toLowerCase();
-  const fl=(term?folders.filter(f=>f.name.toLowerCase().includes(term)):(filter==="all"?kids(cur):[])).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const arr=files.filter(m=>(term||(m.folder_id||null)===(cur||null))&&(filter==="all"||cat(m)===filter)&&(m.name+" "+(m.snippet||"")).toLowerCase().includes(term));
   const s=$("#sort").value;
-  arr.sort((a,b)=>s==="new"?new Date(b.created_at)-new Date(a.created_at):s==="old"?new Date(a.created_at)-new Date(b.created_at):s==="big"?b.size-a.size:a.name.localeCompare(b.name));
-  visible=arr;
+  const fv=x=>x.fav?1:0;
+  const hay=x=>(x.name+" "+(x.snippet||"")+" "+itemTags(x).join(" ")).toLowerCase();
+  const fl=(term?folders.filter(f=>hay(f).includes(term)&&passFilter(f,false)):kids(cur).filter(f=>passFilter(f,false))).slice().sort((a,b)=>(s==="fav"?fv(b)-fv(a):0)||a.name.localeCompare(b.name));
+  const arr=files.filter(m=>(term||(m.folder_id||null)===(cur||null))&&passFilter(m,true)&&hay(m).includes(term));
+  arr.sort((a,b)=>(s==="fav"?fv(b)-fv(a):0)||(s==="old"?new Date(a.created_at)-new Date(b.created_at):s==="big"?b.size-a.size:s==="name"?a.name.localeCompare(b.name):new Date(b.created_at)-new Date(a.created_at)));
+  visible=arr;vfolders=fl;
   const main=$("#main");main.className=view==="list"?"list":"";
   if(!fl.length&&!arr.length){
-    main.innerHTML='<div class="empty">'+(term?"Tidak ada yang cocok dengan pencarian ini.":cur?(SH?"Folder ini kosong.":"Folder ini kosong. Tarik file ke sini atau klik Unggah."):"Belum ada file. Tarik file ke sini atau klik Unggah.")+"</div>";return;
+    main.innerHTML='<div class="empty">'+(term?"Tidak ada yang cocok dengan pencarian ini.":cur?(SH?"Folder ini kosong.":"Folder ini kosong. Tarik file ke sini atau klik Unggah."):"Belum ada file. Tarik file ke sini atau klik Unggah.")+"</div>";renderSelbar();return;
   }
   const where=x=>term?" · "+(x?pathOf(x).map(f=>f.name).join(" / "):"Semua file"):"";
   main.innerHTML='<div class="grid">'+fl.map(f=>{
     const n=kids(f.id).length+files.filter(m=>m.folder_id===f.id).length;
-    return '<article class="card fold" draggable="'+(!RO())+'" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
+    return '<article class="card fold'+(sel.has(keyOf("folder",f.id))?" sel":"")+'" draggable="'+(!RO())+'" data-kind="folder" data-id="'+f.id+'" data-drop="'+f.id+'" style="--c:var(--c-fold)">'
+      +CK
       +'<div class="fico" data-a="openf" tabindex="0"><i></i>'+(f.locked?lockIco(f):"")+'</div>'
-      +'<div class="meta"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div><div class="info">'+(f.locked&&!tokens[f.id]?"Terkunci":n+" item")+esc(where(f.parent_id))+'</div></div>'
-      +'<div class="acts"><button data-a="openf" type="button">Buka</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
+      +'<div class="meta"><div class="nrow"><div class="name" title="'+esc(f.name)+'">'+esc(f.name)+'</div>'+starBtn(f)+'</div><div class="info">'+(f.locked&&!tokens[f.id]?"Terkunci":n+" item")+esc(where(f.parent_id))+'</div>'+tagsHtml(f)+'</div>'
+      +'<div class="acts"><button data-a="openf" type="button">Buka</button><button data-a="zip" type="button">ZIP</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
   }).join("")+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
-    return '<article class="card'+(view==="grid"&&t?" photo":"")+'" draggable="'+(!RO())+'" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+    return '<article class="card'+(view==="grid"&&t?" photo":"")+(sel.has(keyOf("file",m.id))?" sel":"")+'" draggable="'+(!RO())+'" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
+      +CK
       +'<div class="thumb'+(c==="note"?" nt":"")+'" data-a="open" tabindex="0">'+(t?'<img alt="" draggable="false" loading="lazy" decoding="async" src="'+esc(t)+'">':c==="note"?'<div class="ntx">'+esc(m.snippet||"Catatan kosong")+'</div>':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
-      +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+esc(where(m.folder_id))+'</div></div>'
+      +'<div class="meta"><div class="nrow"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div>'+starBtn(m)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+esc(where(m.folder_id))+'</div>'+tagsHtml(m)+'</div>'
       +'<div class="acts"><button data-a="open" type="button">'+(c==="note"?"Buka":c==="aud"?"Putar":"Lihat")+'</button><button data-a="dl" type="button">Unduh</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
   }).join("")+"</div>";
-  markPlaying();
+  markPlaying();renderSelbar();
 }
 function renderTree(){
   const row=(f,d)=>{
@@ -658,11 +709,17 @@ function renderCrumbs(){
 }
 function renderChips(){
   const here=files.filter(m=>(m.folder_id||null)===(cur||null));
-  const counts={all:here.length};
+  const all=here.concat(kids(cur));
+  const counts={all:here.length,fav:all.filter(x=>x.fav).length};
   here.forEach(m=>{const c=cat(m);counts[c]=(counts[c]||0)+1});
-  $("#chips").innerHTML=[["all","Semua"],...Object.entries(CATS).map(([k,v])=>[k,v.n])]
+  const tg={};
+  all.forEach(x=>itemTags(x).forEach(g=>{const k=g.toLowerCase();(tg[k]=tg[k]||{n:g,c:0}).c++}));
+  Object.keys(tg).forEach(k=>{counts["tag:"+k]=tg[k].c});
+  if(filter!=="all"&&!counts[filter])filter="all";
+  const chips=[["all","Semua"],["fav","★ Favorit"],...Object.entries(CATS).map(([k,v])=>[k,v.n]),...Object.keys(tg).sort().map(k=>["tag:"+k,"# "+tg[k].n])];
+  $("#chips").innerHTML=chips
     .filter(([k])=>k==="all"||counts[k])
-    .map(([k,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+n+" "+(counts[k]||0)+"</button>").join("");
+    .map(([k,n])=>'<button class="chip" type="button" data-f="'+esc(k)+'" aria-pressed="'+(filter===k)+'">'+esc(n)+" "+(counts[k]||0)+"</button>").join("");
 }
 function renderStore(){
   const sums={img:0,vid:0,aud:0,doc:0,note:0,oth:0};let total=0;
@@ -675,6 +732,230 @@ function renderStore(){
   $("#legend").innerHTML=Object.keys(sums).map(k=>'<span><em style="background:var('+CATS[k].c+')"></em>'+CATS[k].n+"<b>"+fmt(sums[k])+"</b></span>").join("");
 }
 
+/* ---------- pilih banyak, ZIP, favorit & tag ---------- */
+function selItems(){
+  const fl=[],dl=[];
+  sel.forEach(k=>{const id=k.slice(2);if(k[0]==="f"){const m=files.find(x=>x.id===id);if(m)fl.push(m)}else{const f=fById(id);if(f)dl.push(f)}});
+  return {fl,dl};
+}
+function setSel(on){
+  selMode=on;if(!on)sel.clear();
+  document.body.classList.toggle("selmode",on);
+  $("#selbtn").textContent=on?"Selesai":"Pilih";$("#selbtn").setAttribute("aria-pressed",String(on));
+  render();
+}
+function toggleSel(kind,id){
+  const k=keyOf(kind,id);if(sel.has(k))sel.delete(k);else sel.add(k);
+  const c=document.querySelector('.card[data-kind="'+kind+'"][data-id="'+id+'"]');
+  if(c)c.classList.toggle("sel",sel.has(k));
+  renderSelbar();
+}
+function selAll(){
+  const keys=vfolders.map(f=>keyOf("folder",f.id)).concat(visible.map(m=>keyOf("file",m.id)));
+  const every=keys.length&&keys.every(k=>sel.has(k));
+  keys.forEach(k=>{if(every)sel.delete(k);else sel.add(k)});
+  render();
+}
+function renderSelbar(){
+  const bar=$("#selbar");
+  [...sel].forEach(k=>{const id=k.slice(2);if(k[0]==="f"?!files.some(x=>x.id===id):!fById(id))sel.delete(k)});
+  bar.hidden=!selMode;
+  $("#selcnt").textContent=sel.size+" dipilih";
+  const none=!sel.size;
+  bar.querySelectorAll("[data-sb]").forEach(b=>{const a=b.dataset.sb;b.disabled=none&&a!=="all"&&a!=="x"});
+  ["fav","tag","mv","del"].forEach(a=>{bar.querySelector('[data-sb="'+a+'"]').hidden=RO()});
+}
+async function toggleFav(kind,item){
+  const v=!item.fav;
+  const r=await sb.from(kind==="file"?"files":"folders").update({fav:v}).eq("id",item.id).select("id");
+  if(r.error||!r.data||!r.data.length){toast("Gagal mengubah favorit. Folder mungkin terkunci.",true);return}
+  item.fav=v;renderChips();render();
+}
+async function bulkFav(){
+  const {fl,dl}=selItems();const all=[...fl,...dl];if(!all.length)return;
+  const v=!all.every(x=>x.fav);let bad=0;
+  for(const [tbl,arr] of [["files",fl],["folders",dl]]){
+    if(!arr.length)continue;
+    const r=await sb.from(tbl).update({fav:v}).in("id",arr.map(x=>x.id)).select("id");
+    const ok=new Set((r.data||[]).map(x=>x.id));
+    arr.forEach(x=>{if(ok.has(x.id))x.fav=v;else bad++});
+  }
+  toast(bad?bad+" item gagal diubah. Folder mungkin terkunci.":(v?"Ditandai favorit.":"Favorit dihapus."),!!bad);
+  renderChips();render();
+}
+function parseTags(str){
+  const out=[];
+  String(str||"").split(/[,\n]/).forEach(x=>{x=x.trim().replace(/\s+/g," ").slice(0,24);if(x&&!out.some(y=>y.toLowerCase()===x.toLowerCase()))out.push(x)});
+  return out.slice(0,8);
+}
+async function setTags(kind,item,tags){
+  const r=await sb.from(kind==="file"?"files":"folders").update({tags}).eq("id",item.id).select("id");
+  if(r.error||!r.data||!r.data.length)return false;
+  item.tags=tags;return true;
+}
+async function editTags(kind,item){
+  const v=await dialog({title:"Tag untuk “"+item.name+"”",text:"Pisahkan dengan koma, maksimal 8 tag. Kosongkan untuk menghapus semua.",input:(item.tags||[]).join(", "),ok:"Simpan",allowEmpty:true});
+  if(v===null)return;
+  if(!(await setTags(kind,item,parseTags(v))))toast("Gagal menyimpan tag. Folder mungkin terkunci.",true);
+  renderChips();render();
+}
+async function bulkTag(){
+  const {fl,dl}=selItems();
+  const items=[...fl.map(x=>["file",x]),...dl.map(x=>["folder",x])];if(!items.length)return;
+  const v=await dialog({title:"Tag untuk "+items.length+" item",text:"Tambah tag dengan koma. Awali dengan - untuk menghapus tag, contoh: liburan, -draf",input:"",ok:"Terapkan"});
+  if(!v)return;
+  const add=[],del=[];
+  v.split(/[,\n]/).forEach(x=>{x=x.trim();if(!x)return;if(x[0]==="-"){const y=x.slice(1).trim().toLowerCase();if(y)del.push(y)}else add.push(x)});
+  const addT=parseTags(add.join(","));let bad=0;
+  for(let i=0;i<items.length;i+=8){
+    await Promise.all(items.slice(i,i+8).map(async([k,it])=>{
+      let t=(it.tags||[]).filter(g=>!del.includes(g.toLowerCase()));
+      addT.forEach(g=>{if(!t.some(y=>y.toLowerCase()===g.toLowerCase()))t.push(g)});
+      if(!(await setTags(k,it,t.slice(0,8))))bad++;
+    }));
+  }
+  toast(bad?bad+" item gagal diberi tag. Folder mungkin terkunci.":"Tag diterapkan ke "+items.length+" item.",!!bad);
+  renderChips();render();
+}
+async function moveMany(fl,dl,dest){
+  dest=dest||null;
+  if(dest&&needLock(dest))return toast("Buka kunci folder tujuan dulu.",true);
+  fl=fl.filter(m=>(m.folder_id||null)!==dest);
+  dl=dl.filter(f=>(f.parent_id||null)!==dest&&!descend(f.id).includes(dest));
+  if(!fl.length&&!dl.length)return;
+  let ok=0,bad=0;
+  if(fl.length){const r=await sb.from("files").update({folder_id:dest}).in("id",fl.map(x=>x.id)).select("id");const n=(r.data||[]).length;ok+=n;bad+=fl.length-n}
+  if(dl.length){const r=await sb.from("folders").update({parent_id:dest}).in("id",dl.map(x=>x.id)).select("id");const n=(r.data||[]).length;ok+=n;bad+=dl.length-n}
+  toast(bad?ok+" dipindahkan, "+bad+" gagal (folder mungkin terkunci).":ok+" item dipindahkan ke "+(dest?fById(dest).name:"Semua file")+".",!!bad);
+  setSel(false);await load();
+}
+async function bulkMove(){
+  const {fl,dl}=selItems();if(!fl.length&&!dl.length)return;
+  const skip=[];dl.forEach(f=>skip.push(...descend(f.id)));
+  const opts=[{id:"",label:"Semua file",depth:0},...flat(null,1,skip,[])];
+  const dest=await dialog({title:"Pindahkan "+(fl.length+dl.length)+" item ke",pick:opts,ok:"Pindahkan"});
+  if(dest===null)return;
+  moveMany(fl,dl,dest||null);
+}
+async function bulkDelete(){
+  const {fl,dl}=selItems();if(!fl.length&&!dl.length)return;
+  const dirs=[];let nSub=0,nFile=0;
+  for(const f of dl){
+    if(f.locked&&!tokens[f.id]&&!(await unlockDlg(f)))continue;
+    const ti=await sb.rpc("tree_info",{p_folder:f.id});
+    if(ti.error||!ti.data){toast(ti.error?ti.error.message:"Gagal membaca isi folder.",true);continue}
+    dirs.push({f,info:ti.data});nSub+=ti.data.folders;nFile+=ti.data.files;
+  }
+  if(!fl.length&&!dirs.length)return;
+  const parts=[];
+  if(fl.length)parts.push(fl.length+" file");
+  if(dirs.length)parts.push(dirs.length+" folder");
+  const text=parts.join(" dan ")+" akan dihapus permanen."+(dirs.length?" Isi folder ikut terhapus: "+nFile+" file dan "+nSub+" subfolder.":"");
+  if(!(await dialog({title:"Hapus item terpilih?",text,ok:"Hapus",danger:true})))return;
+  let bad=0;
+  if(fl.length){
+    const r=await sb.from("files").delete().in("id",fl.map(x=>x.id)).select("id");
+    const gone=new Set((r.data||[]).map(x=>x.id)),rm=[];
+    fl.forEach(m=>{if(gone.has(m.id)){rm.push(m.path);if(m.thumb_path)rm.push(m.thumb_path)}else bad++});
+    for(let k=0;k<rm.length;k+=100)await sb.storage.from(BUCKET).remove(rm.slice(k,k+100));
+  }
+  for(const {f,info} of dirs){
+    const r=await sb.from("folders").delete().eq("id",f.id).select("id");
+    if(r.error||!r.data||!r.data.length){bad++;continue}
+    const paths=info.paths||[];
+    for(let k=0;k<paths.length;k+=100)await sb.storage.from(BUCKET).remove(paths.slice(k,k+100));
+  }
+  toast(bad?bad+" item gagal dihapus. Folder mungkin terkunci.":"Item terpilih dihapus.",!!bad);
+  setSel(false);await load();
+}
+/* unduh sebagai ZIP */
+const zsafe=n=>(String(n||"").replace(/[\\/:*?"<>|]+/g,"_").trim())||"file";
+const zname=m=>zsafe(m.name)+(cat(m)==="note"&&!/\.txt$/i.test(m.name)?".txt":"");
+async function pageAll(build){
+  let all=[],from=0;
+  for(;;){
+    const r=await build().range(from,from+999);
+    if(r.error)return null;
+    all=all.concat(r.data||[]);
+    if((r.data||[]).length<1000)return all;
+    from+=1000;
+  }
+}
+async function collectTree(fid,prefix,out,stat){
+  const [a,b]=await Promise.all([
+    pageAll(()=>sb.from("files").select("*").eq("folder_id",fid).order("id")),
+    pageAll(()=>sb.from("folders").select("*").eq("parent_id",fid).order("id"))
+  ]);
+  if(!a||!b){stat.fail++;return}
+  a.forEach(m=>out.push({m,p:prefix+zname(m)}));
+  if(!a.length&&!b.length)out.push({dir:prefix});
+  for(const f of b){
+    if(!SH&&f.locked&&!tokens[f.id]){stat.locked++;continue}
+    await collectTree(f.id,prefix+zsafe(f.name)+"/",out,stat);
+  }
+}
+async function zipItems(list){
+  if(!list.length)return;
+  if(list.length===1&&list[0].kind==="file")return download(list[0].item);
+  const q=document.createElement("div");q.className="q";
+  q.innerHTML='<div class="n"></div><div class="pb"><i></i></div>';
+  $("#queue").appendChild(q);
+  const say=t=>{q.firstChild.textContent=t},bar=p=>{q.querySelector("i").style.width=p+"%"};
+  const fail=t=>{q.classList.add("err");say(t);setTimeout(()=>q.remove(),8000)};
+  try{
+    say("Menyiapkan daftar file…");
+    const out=[],stat={fail:0,locked:0};
+    for(const {kind,item} of list){
+      if(kind==="file"){out.push({m:item,p:zname(item)});continue}
+      if(!SH&&item.locked&&!tokens[item.id]&&!(await unlockDlg(item)))continue;
+      await collectTree(item.id,zsafe(item.name)+"/",out,stat);
+    }
+    const fl=out.filter(x=>x.m);
+    if(!out.length){fail("Tidak ada yang bisa diunduh.");return}
+    const total=fl.reduce((t,x)=>t+(x.m.size||0),0);
+    if(total>800*1024*1024&&!(await dialog({title:"ZIP berukuran besar",text:"Total sekitar "+fmt(total)+". Browser menyimpan ZIP di memori sementara, jadi bisa lambat atau gagal di perangkat dengan RAM kecil. Lanjutkan?",ok:"Lanjutkan"}))){q.remove();return}
+    await loadScript(LIB.zip);
+    const zip=new JSZip(),used=new Set();
+    const uniq=p=>{
+      const m=/^(.*?)(\.[^./]*)?$/.exec(p);let x=p,n=1;
+      while(used.has(x.toLowerCase())){n++;x=m[1]+" ("+n+")"+(m[2]||"")}
+      used.add(x.toLowerCase());return x;
+    };
+    out.filter(x=>x.dir).forEach(x=>zip.folder(x.dir));
+    const urls={};
+    for(let i=0;i<fl.length;i+=100){
+      const r=await sb.storage.from(BUCKET).createSignedUrls(fl.slice(i,i+100).map(x=>x.m.path),3600);
+      (r.data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl});
+    }
+    let done=0,bytes=0,bad=0,idx=0;
+    const paint=()=>{bar(Math.round(bytes/Math.max(1,total)*100));say("Mengemas "+done+" dari "+fl.length+" file…")};
+    const worker=async()=>{
+      while(idx<fl.length){
+        const x=fl[idx++];
+        try{
+          const u=urls[x.m.path];if(!u)throw 0;
+          const res=await fetch(u);if(!res.ok)throw 0;
+          zip.file(uniq(x.p),await res.blob(),{date:new Date(x.m.created_at)});
+        }catch(_){bad++}
+        bytes+=x.m.size||0;done++;paint();
+      }
+    };
+    paint();
+    await Promise.all([worker(),worker(),worker()]);
+    say("Membuat file ZIP…");
+    const blob=await zip.generateAsync({type:"blob",compression:"STORE",streamFiles:true},m=>bar(Math.round(m.percent)));
+    const one=list.length===1&&list[0].kind==="folder";
+    const base=one?zsafe(list[0].item.name):((cur&&fById(cur))?zsafe(fById(cur).name):"Storage Zen")+"-"+new Date().toISOString().slice(0,10);
+    saveBlob(blob,base+".zip");
+    const notes=[];
+    if(bad)notes.push(bad+" file gagal diambil");
+    if(stat.locked)notes.push(stat.locked+" folder terkunci dilewati");
+    if(stat.fail)notes.push("sebagian folder gagal dibaca");
+    if(notes.length){q.classList.add("err");say("ZIP dibuat, tetapi "+notes.join(", ")+".");setTimeout(()=>q.remove(),9000)}
+    else{say("ZIP selesai: "+fl.length+" file.");setTimeout(()=>q.remove(),3500)}
+  }catch(e){fail("Gagal membuat ZIP. Coba lagi atau pilih lebih sedikit file.")}
+}
+
 /* ---------- folder & aksi ---------- */
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -684,7 +965,7 @@ function dialog(o){
     let inp=null,pv;
     if(o.text){const p=document.createElement("p");p.textContent=o.text;b.appendChild(p)}
     if(o.node)b.appendChild(o.node);
-    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;if(o.readonly)inp.readOnly=true;inp.maxLength=120;inp.setAttribute("aria-label",o.title);
+    if(o.input!==undefined){inp=document.createElement("input");inp.type=o.password?"password":"text";inp.autocomplete="off";inp.value=o.input;if(o.readonly)inp.readOnly=true;inp.maxLength=200;inp.setAttribute("aria-label",o.title);
       if(o.password){
         const w=document.createElement("div");w.className="pw";
         const eb=document.createElement("button");eb.type="button";eb.className="eye";
@@ -708,7 +989,7 @@ function dialog(o){
     }
     $("#dok").textContent=o.ok||"OK";$("#dok").disabled=false;$("#dno").textContent=o.cancel||"Batal";$("#dok").className="btn"+(o.danger?" danger":"");
     const done=v=>{d.classList.remove("on");$("#dok").onclick=$("#dno").onclick=null;res(v)};
-    $("#dok").onclick=()=>{if(o.pick){if(pv===undefined)return;done(pv)}else done(inp?(inp.value.trim()||null):true)};
+    $("#dok").onclick=()=>{if(o.pick){if(pv===undefined)return;done(pv)}else done(inp?(inp.value.trim()||(o.allowEmpty?"":null)):true)};
     $("#dno").onclick=()=>done(null);
     d.classList.add("on");
     if(inp){inp.focus();inp.select();inp.onkeydown=e=>{if(e.key==="Enter")$("#dok").click()}}
@@ -836,8 +1117,8 @@ function hideCtx(){$("#ctx").style.display="none"}
 function showMenu(kind,id,x,y){
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
   const lk=kind==="folder"?(item.locked?[["Ubah kata sandi\u2026","chpw"],["Hapus kunci\u2026","unlk"]].concat(tokens[item.id]?[["Kunci sekarang","relock"]]:[]):[["Kunci dengan kata sandi\u2026","lock"]]):[];
-  const it0=(kind==="file"?[[cat(item)==="note"?"Buka":cat(item)==="aud"?"Putar":"Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Bagikan…","share"]],[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
-  const it=SH?it0.filter(([l,a])=>["open","dl","openf","ren","del"].includes(a)):it0;
+  const it0=(kind==="file"?[[cat(item)==="note"?"Buka":cat(item)==="aud"?"Putar":"Lihat","open"],["Unduh","dl"]]:[["Buka","openf"],["Unduh ZIP","zip"]]).concat(lk,[["Bagikan…","share"]],[["Tag\u2026","tg"],["Ubah nama","ren"],["Pilih","sel"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const it=SH?it0.filter(([l,a])=>["open","dl","openf","zip","sel","ren","del"].includes(a)):it0;
   const c=$("#ctx");
   c.innerHTML=it.map(([l,a])=>'<button type="button" data-m="'+a+'"'+(a==="del"?' class="danger"':'')+'>'+l+'</button>').join("");
   c.style.display="block";
@@ -1357,7 +1638,7 @@ const dropT=e=>e.target.closest&&e.target.closest("[data-drop]");
 function clearDt(){document.querySelectorAll(".dt").forEach(x=>x.classList.remove("dt"))}
 document.addEventListener("dragstart",e=>{
   const c=e.target.closest&&e.target.closest(".card[draggable]");if(!c)return;
-  dragged={kind:c.dataset.kind,id:c.dataset.id};e.dataTransfer.setData("text/plain","zen");e.dataTransfer.effectAllowed="move";
+  dragged={kind:c.dataset.kind,id:c.dataset.id,multi:selMode&&sel.size>1&&sel.has(keyOf(c.dataset.kind,c.dataset.id))};e.dataTransfer.setData("text/plain","zen");e.dataTransfer.effectAllowed="move";
 });
 document.addEventListener("dragend",()=>{dragged=null;clearDt()});
 window.addEventListener("dragenter",e=>{if(!RO()&&hasFiles(e)){dn++;$("#veilt").textContent="Lepas untuk mengunggah ke "+(cur?fById(cur).name:"Semua file");$("#veil").classList.add("on")}});
@@ -1372,7 +1653,7 @@ window.addEventListener("dragover",e=>{
 window.addEventListener("drop",e=>{
   e.preventDefault();if(RO())return;dn=0;$("#veil").classList.remove("on");clearDt();
   const t=dropT(e),dest=t?(t.dataset.drop||null):cur;
-  if(dragged){const d=dragged;dragged=null;if(t)doMove(d.kind,d.id,dest);return}
+  if(dragged){const d=dragged;dragged=null;if(t){if(d.multi){const it=selItems();moveMany(it.fl,it.dl,dest)}else doMove(d.kind,d.id,dest)}return}
   const ents=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
   if(ents.some(x=>x.isDirectory)){walkEntries(ents).then(list=>uploadTree(list,dest));return}
   const fl=[...e.dataTransfer.files];if(fl.length)addAll(fl,dest);
@@ -1382,6 +1663,8 @@ $("#chips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=b.data
 $("#vGrid").onclick=()=>{view="grid";$("#vGrid").setAttribute("aria-pressed","true");$("#vList").setAttribute("aria-pressed","false");render()};
 $("#vList").onclick=()=>{view="list";$("#vList").setAttribute("aria-pressed","true");$("#vGrid").setAttribute("aria-pressed","false");render()};
 $("#main").addEventListener("click",e=>{
+  const card0=e.target.closest(".card");
+  if(selMode&&card0&&!e.target.closest(".star")){toggleSel(card0.dataset.kind,card0.dataset.id);return}
   const b=e.target.closest("[data-a]");if(!b)return;
   const card=b.closest(".card");if(!card)return;
   const kind=card.dataset.kind,id=card.dataset.id,a=b.dataset.a;
@@ -1389,6 +1672,8 @@ $("#main").addEventListener("click",e=>{
   if(a==="openf")nav(id);
   else if(a==="open")openAny(item);
   else if(a==="dl")download(item);
+  else if(a==="fav")toggleFav(kind,item);
+  else if(a==="zip")zipItems([{kind,item}]);
   else if(a==="more"){const r=b.getBoundingClientRect();showMenu(kind,id,r.left,r.bottom+4)}
 });
 $("#main").addEventListener("contextmenu",e=>{const c=e.target.closest(".card");if(!c||RO())return;e.preventDefault();showMenu(c.dataset.kind,c.dataset.id,e.clientX,e.clientY)});
@@ -1396,7 +1681,7 @@ $("#ctx").addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
   const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  Promise.resolve(({open:()=>openAny(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]()).finally(async()=>{if(prune())await load()});
+  Promise.resolve(({open:()=>openAny(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),tg:()=>editTags(kind,item),sel:()=>{setSel(true);toggleSel(kind,id)},zip:()=>zipItems([{kind,item}]),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]()).finally(async()=>{if(prune())await load()});
 });
 document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
 window.addEventListener("scroll",hideCtx,true);
@@ -1405,11 +1690,26 @@ $("#mclose").onclick=closePreview;
 $("#mdl").onclick=()=>curMeta&&download(curMeta);
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closePreview()});
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#ned").classList.contains("on"))closeNote();else if($("#dlg").classList.contains("on"))$("#dno").click();else{hideCtx();closePreview()}}
+  if(e.key==="Escape"){if($("#ned").classList.contains("on"))closeNote();else if($("#dlg").classList.contains("on"))$("#dno").click();else if(selMode&&!$("#modal").classList.contains("on")&&$("#ctx").style.display!=="block")setSel(false);else{hideCtx();closePreview()}}
   else if(e.key==="Backspace"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#modal").classList.contains("on")&&!$("#ned").classList.contains("on")&&!$("#dlg").classList.contains("on")){e.preventDefault();$("#up").click()}
   else if($("#modal").classList.contains("on")){if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1)}
 });
 $("#mprev").onclick=()=>step(-1);$("#mnext").onclick=()=>step(1);
+$("#selbtn").onclick=()=>setSel(!selMode);
+$("#selbar").addEventListener("click",e=>{
+  const b=e.target.closest("[data-sb]");if(!b)return;
+  const a=b.dataset.sb;
+  if(a==="all")selAll();
+  else if(a==="x")setSel(false);
+  else if(a==="fav")bulkFav();
+  else if(a==="tag")bulkTag();
+  else if(a==="mv")bulkMove();
+  else if(a==="del")bulkDelete();
+  else if(a==="zip"){const it=selItems();zipItems([...it.fl.map(item=>({kind:"file",item})),...it.dl.map(item=>({kind:"folder",item}))])}
+});
+document.addEventListener("keydown",e=>{
+  if(selMode&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#modal").classList.contains("on")&&!$("#ned").classList.contains("on")&&!$("#dlg").classList.contains("on")){e.preventDefault();selAll()}
+});
 let tx=0,ty=0;
 $("#mbody").addEventListener("touchstart",e=>{tx=e.changedTouches[0].clientX;ty=e.changedTouches[0].clientY},{passive:true});
 $("#mbody").addEventListener("touchend",e=>{
