@@ -149,6 +149,15 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .nbox{padding:0 16px 16px}
 #nbody{width:100%;min-height:52vh;resize:vertical;border:0;background:var(--bg);box-shadow:var(--well);border-radius:18px;padding:14px 16px;font:inherit;font-weight:600;font-size:15px;line-height:1.55;color:var(--ink)}
 #nst{font-size:12px;color:var(--muted);white-space:nowrap;font-weight:800}
+.docv{width:100%;max-height:72vh;overflow:auto;border-radius:16px;font-size:13px;font-weight:600;text-align:center;color:var(--muted)}
+.pdfwrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px}
+.pdfpg{background:#fff;border-radius:6px;box-shadow:0 4px 14px rgba(70,55,140,.25);display:grid;place-items:center;overflow:hidden;max-width:100%}
+.pdfpg canvas{display:block}
+.docv .docx-wrapper{background:transparent!important;padding:10px!important}
+.stabs{display:flex;gap:6px;overflow-x:auto;padding:4px 4px 10px;position:sticky;left:0}
+.sview{overflow:auto;text-align:left}
+.sview table{border-collapse:collapse;background:#fff;color:#222;font-size:12.5px}
+.sview td,.sview th{border:1px solid #d9d9e6;padding:4px 8px;white-space:nowrap}
 .sharedbar{padding:12px 18px;border-radius:18px;background:var(--clay);box-shadow:var(--puff-s);font-family:"Fredoka","Nunito",sans-serif;font-size:18px;margin-bottom:12px}
 .shared .shell{grid-template-columns:1fr;max-width:1100px}
 .shared .side,.shared .search{display:none}
@@ -869,6 +878,85 @@ function place(body,el,d){
   const a=el.animate([{transform:"translateX("+(d*100)+"%)"},{transform:"translateX(0)"}],opt);
   a.onfinish=()=>{old.forEach(o=>o.remove());el.style.gridArea="";body.classList.remove("sliding");a.cancel()};
 }
+const _ls={};
+function loadScript(u){
+  return _ls[u]||(_ls[u]=new Promise((res,rej)=>{
+    const t=document.createElement("script");t.src=u;t.onload=res;
+    t.onerror=()=>{delete _ls[u];rej(new Error("gagal memuat "+u))};
+    document.head.appendChild(t);
+  }));
+}
+const LIB={
+  pdf:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+  pdfw:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+  zip:"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+  docx:"https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js",
+  xlsx:"https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+};
+function mkDoc(){const el=document.createElement("div");el.className="docv";el.textContent="Memuat dokumen\u2026";return el}
+const noPrev=el=>{el.textContent="Dokumen ini tidak bisa ditampilkan di browser. Gunakan tombol Unduh."};
+async function renderPdf(el,u){
+  try{
+    await loadScript(LIB.pdf);
+    pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+    const pdf=await pdfjsLib.getDocument({url:u}).promise;
+    el.textContent="";
+    const wrap=document.createElement("div");wrap.className="pdfwrap";el.appendChild(wrap);
+    const w=Math.max(260,Math.floor(el.clientWidth-16));
+    const first=await pdf.getPage(1),v1=first.getViewport({scale:1}),ratio=v1.height/v1.width;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const draw=async pg=>{
+      const p=await pdf.getPage(+pg.dataset.n),sc=w/p.getViewport({scale:1}).width,vp=p.getViewport({scale:sc*dpr});
+      const cv=document.createElement("canvas");
+      cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
+      cv.style.width=Math.floor(vp.width/dpr)+"px";cv.style.height=Math.floor(vp.height/dpr)+"px";
+      await p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+      pg.style.height="";pg.textContent="";pg.appendChild(cv);
+    };
+    const io=new IntersectionObserver(es=>es.forEach(en=>{
+      if(en.isIntersecting&&!en.target.dataset.done){en.target.dataset.done="1";draw(en.target).catch(()=>{})}
+    }),{root:el,rootMargin:"700px 0px"});
+    for(let i=1;i<=pdf.numPages;i++){
+      const pg=document.createElement("div");pg.className="pdfpg";pg.dataset.n=i;
+      pg.style.width=w+"px";pg.style.height=Math.round(w*ratio)+"px";
+      wrap.appendChild(pg);io.observe(pg);
+    }
+  }catch(e){noPrev(el)}
+}
+async function renderDocx(el,u,m){
+  try{
+    if(m.size>40*1024*1024)throw new Error("besar");
+    await loadScript(LIB.zip);await loadScript(LIB.docx);
+    const buf=await (await fetch(u)).arrayBuffer();
+    el.textContent="";
+    await docx.renderAsync(buf,el,null,{className:"docx",inWrapper:true,breakPages:true,ignoreLastRenderedPageBreak:true});
+    const sec=el.querySelector("section.docx"),wr=el.querySelector(".docx-wrapper");
+    if(sec&&wr){const sc=el.clientWidth/(sec.offsetWidth+40);if(sc<1)wr.style.zoom=sc}
+  }catch(e){noPrev(el)}
+}
+async function renderSheet(el,u,m){
+  try{
+    if(m.size>25*1024*1024)throw new Error("besar");
+    await loadScript(LIB.xlsx);
+    const buf=await (await fetch(u)).arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array"});
+    el.textContent="";
+    const tabs=document.createElement("div");tabs.className="stabs";
+    const view=document.createElement("div");view.className="sview";
+    el.appendChild(tabs);el.appendChild(view);
+    const show=i=>{
+      const ws=wb.Sheets[wb.SheetNames[i]];let note="";
+      if(ws["!ref"]){const r=XLSX.utils.decode_range(ws["!ref"]);if(r.e.r>499){r.e.r=499;ws["!ref"]=XLSX.utils.encode_range(r);note="Menampilkan 500 baris pertama. Unduh untuk melihat semuanya."}}
+      const doc=new DOMParser().parseFromString(XLSX.utils.sheet_to_html(ws),"text/html");
+      view.textContent="";
+      if(note){const p=document.createElement("p");p.className="shd";p.textContent=note;view.appendChild(p)}
+      const t=doc.querySelector("table");if(t)view.appendChild(document.importNode(t,true));
+      [...tabs.children].forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)));
+    };
+    wb.SheetNames.forEach((n,i)=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=n;b.onclick=()=>show(i);tabs.appendChild(b)});
+    show(0);
+  }catch(e){noPrev(el)}
+}
 async function openPreview(m,d){
   curMeta=m;$("#mname").textContent=m.name;
   const sib=siblings(m),pos=sib.findIndex(x=>x.id===m.id);
@@ -881,7 +969,9 @@ async function openPreview(m,d){
     if(c==="img"){el=document.createElement("img");el.alt=m.name}
     else if(c==="vid"){el=document.createElement("video");el.controls=true}
     else if(c==="aud"){el=document.createElement("audio");el.controls=true}
-    else if(m.mime==="application/pdf"){el=document.createElement("iframe")}
+    else if(m.mime==="application/pdf"||ext(m.name)==="pdf"){el=mkDoc();place(body,el,d);renderPdf(el,u);return}
+    else if(ext(m.name)==="docx"){el=mkDoc();place(body,el,d);renderDocx(el,u,m);return}
+    else if(["xlsx","xls"].includes(ext(m.name))){el=mkDoc();place(body,el,d);renderSheet(el,u,m);return}
     else if(((m.mime||"").startsWith("text/")||["txt","md","csv","json"].includes(ext(m.name)))&&m.size<2*1024*1024){
       el=document.createElement("pre");el.textContent=await (await fetch(u)).text();place(body,el,d);return;
     }else{body.textContent="Pratinjau tidak tersedia untuk jenis file ini ("+fmt(m.size)+"). Gunakan tombol Unduh.";return}
