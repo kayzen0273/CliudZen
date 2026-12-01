@@ -13,7 +13,7 @@
 :root{
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   --bg:#e8e3f5;--clay:#f3f0fb;--ink:#2d2652;--muted:#6f6a94;--accent:#6c5ce7;--accent-hi:#8b7df5;
-  --c-img:#ffb59c;--c-vid:#bba8ff;--c-aud:#8edcd6;--c-doc:#a9e3a0;--c-oth:#dcd3c0;--c-fold:#ffd98a;
+  --c-img:#ffb59c;--c-vid:#bba8ff;--c-aud:#8edcd6;--c-doc:#a9e3a0;--c-oth:#dcd3c0;--c-fold:#ffd98a;--c-note:#ffe58f;
   --hi:rgba(255,255,255,.95);--lo:rgba(112,98,168,.30);
   --puff:6px 6px 14px var(--lo),-6px -6px 14px var(--hi),inset 2px 2px 5px rgba(255,255,255,.75),inset -3px -3px 7px rgba(112,98,168,.16);
   --puff-s:3px 3px 8px var(--lo),-3px -3px 8px var(--hi),inset 1px 1px 3px rgba(255,255,255,.75),inset -2px -2px 4px rgba(112,98,168,.14);
@@ -143,10 +143,16 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 .shl{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:800;margin-bottom:10px}
 .shl select{flex:0 1 230px}
 .shd{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.thumb.nt{place-items:start}
+.ntx{padding:10px 12px;font-size:11.5px;line-height:1.4;color:#5a4a1a;text-align:left;width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;white-space:pre-wrap;word-break:break-word}
+.ntitle{flex:1;min-width:0;border:0;background:var(--bg);box-shadow:var(--well);border-radius:14px;padding:9px 14px;font:inherit;font-weight:800;font-size:16px}
+.nbox{padding:0 16px 16px}
+#nbody{width:100%;min-height:52vh;resize:vertical;border:0;background:var(--bg);box-shadow:var(--well);border-radius:18px;padding:14px 16px;font:inherit;font-weight:600;font-size:15px;line-height:1.55;color:var(--ink)}
+#nst{font-size:12px;color:var(--muted);white-space:nowrap;font-weight:800}
 .sharedbar{padding:12px 18px;border-radius:18px;background:var(--clay);box-shadow:var(--puff-s);font-family:"Fredoka","Nunito",sans-serif;font-size:18px;margin-bottom:12px}
 .shared .shell{grid-template-columns:1fr;max-width:1100px}
 .shared .side,.shared .search{display:none}
-.shared.noup #newf,.shared.noup #pick{display:none}
+.shared.noup #newf,.shared.noup #newn,.shared.noup #pick{display:none}
 .shared .crumbs i:first-child{display:none}
 .fico{position:relative}
 .lk{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;flex:none}
@@ -194,6 +200,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
       <div class="crumbs" id="crumbs"></div>
       <input class="search" id="q" type="search" placeholder="Cari file dan folder" aria-label="Cari">
       <button class="btn ghost sm" id="newf" type="button">Folder baru</button>
+      <button class="btn ghost sm" id="newn" type="button">Catatan baru</button>
       <button class="btn sm" id="pick" type="button">Unggah</button>
       <input type="file" id="file" multiple hidden>
     </div>
@@ -216,6 +223,7 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 <div class="veil" id="veil"><b id="veilt"></b></div>
 <div class="ctx" id="ctx"></div>
 <div class="modal" id="dlg" role="dialog" aria-modal="true"><div class="mbox" style="max-width:420px"><div class="mhead"><b id="dt"></b></div><div class="dbody" id="db"></div><div class="dfoot"><button class="btn ghost" id="dno" type="button">Batal</button><button class="btn" id="dok" type="button">OK</button></div></div></div>
+<div class="modal" id="ned" role="dialog" aria-modal="true"><div class="mbox" style="max-width:720px"><div class="mhead"><input id="ntitle" class="ntitle" placeholder="Judul catatan" maxlength="120" aria-label="Judul catatan"><span id="nst" aria-live="polite"></span><button class="btn ghost sm" id="nclose" type="button">Tutup</button></div><div class="nbox"><textarea id="nbody" placeholder="Tulis catatan di sini\u2026" aria-label="Isi catatan"></textarea></div></div></div>
 <div class="queue" id="queue" aria-live="polite"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="mbox">
@@ -239,7 +247,7 @@ const saveTokens=()=>{};
 const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)delete tokens[k];return Object.values(tokens).map(x=>x.t).join(",")};
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});const t=tokStr();if(t)h.set("x-zen-tokens",t);if(SH)h.set("x-zen-share",SH);return fetch(u,{...o,headers:h})}}});
 const $=s=>document.querySelector(s);
-const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},oth:{n:"Lainnya",c:"--c-oth"}};
+const CATS={img:{n:"Gambar",c:"--c-img"},vid:{n:"Video",c:"--c-vid"},aud:{n:"Audio",c:"--c-aud"},doc:{n:"Dokumen",c:"--c-doc"},note:{n:"Catatan",c:"--c-note"},oth:{n:"Lainnya",c:"--c-oth"}};
 let files=[],thumbs={},filter="all",view="grid",curMeta=null,visible=[],folders=[],cur=null,expanded=new Set();
 
 function fmt(b){
@@ -251,6 +259,7 @@ function fmt(b){
 function ext(n){const m=/\.([^.]+)$/.exec(n);return m?m[1].toLowerCase():""}
 function cat(m){
   const t=m.mime||"",e=ext(m.name);
+  if(t==="text/x-note")return"note";
   if(t.startsWith("image/"))return"img";
   if(t.startsWith("video/"))return"vid";
   if(t.startsWith("audio/"))return"aud";
@@ -312,7 +321,7 @@ async function boot(){
   document.title=shared.name+" \u00b7 Storage Zen";
   if(shared.kind==="file"){
     files=[{id:shared.id,name:shared.name,size:shared.size,mime:shared.mime,path:shared.path,created_at:shared.created_at,folder_id:null}];
-    cur=null;await loadShared();openPreview(files[0]);
+    cur=null;await loadShared();openAny(files[0]);
   }else{
     folders=[{id:shared.id,name:shared.name,parent_id:null,locked:false}];
     cur=shared.id;await loadShared();
@@ -379,7 +388,7 @@ async function signed(m,opts){
   if(error)throw error;return data.signedUrl;
 }
 async function download(m){
-  try{const u=await signed(m,{download:m.name});const a=document.createElement("a");a.href=u;document.body.appendChild(a);a.click();a.remove()}
+  try{const u=await signed(m,{download:m.name+(cat(m)==="note"&&!/\.txt$/i.test(m.name)?".txt":"")});const a=document.createElement("a");a.href=u;document.body.appendChild(a);a.click();a.remove()}
   catch(e){toast("Unduhan gagal. Coba lagi.",true)}
 }
 async function remove(m){
@@ -393,7 +402,7 @@ async function remove(m){
 function render(){
   const term=$("#q").value.trim().toLowerCase();
   const fl=(term?folders.filter(f=>f.name.toLowerCase().includes(term)):(filter==="all"?kids(cur):[])).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const arr=files.filter(m=>(term||(m.folder_id||null)===(cur||null))&&(filter==="all"||cat(m)===filter)&&m.name.toLowerCase().includes(term));
+  const arr=files.filter(m=>(term||(m.folder_id||null)===(cur||null))&&(filter==="all"||cat(m)===filter)&&(m.name+" "+(m.snippet||"")).toLowerCase().includes(term));
   const s=$("#sort").value;
   arr.sort((a,b)=>s==="new"?new Date(b.created_at)-new Date(a.created_at):s==="old"?new Date(a.created_at)-new Date(b.created_at):s==="big"?b.size-a.size:a.name.localeCompare(b.name));
   visible=arr;
@@ -411,9 +420,9 @@ function render(){
   }).join("")+arr.map(m=>{
     const c=cat(m),e=ext(m.name)||"file",t=thumbs[m.path];
     return '<article class="card'+(view==="grid"&&t?" photo":"")+'" draggable="'+(!RO())+'" data-kind="file" data-id="'+m.id+'" style="--c:var('+CATS[c].c+')">'
-      +'<div class="thumb" data-a="open" tabindex="0">'+(t?'<img alt="" draggable="false" loading="lazy" src="'+esc(t)+'">':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
+      +'<div class="thumb'+(c==="note"?" nt":"")+'" data-a="open" tabindex="0">'+(t?'<img alt="" draggable="false" loading="lazy" src="'+esc(t)+'">':c==="note"?'<div class="ntx">'+esc(m.snippet||"Catatan kosong")+'</div>':'<span class="ext">'+esc(e.slice(0,5))+'</span>')+'</div>'
       +'<div class="meta"><div class="name" title="'+esc(m.name)+'">'+esc(m.name)+'</div><div class="info">'+fmt(m.size)+" · "+date(m.created_at)+esc(where(m.folder_id))+'</div></div>'
-      +'<div class="acts"><button data-a="open" type="button">Lihat</button><button data-a="dl" type="button">Unduh</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
+      +'<div class="acts"><button data-a="open" type="button">'+(c==="note"?"Buka":"Lihat")+'</button><button data-a="dl" type="button">Unduh</button>'+(RO()?"":'<button class="more" data-a="more" type="button" aria-label="Menu">⋯</button>')+'</div></article>';
   }).join("")+"</div>";
 }
 function renderTree(){
@@ -441,7 +450,7 @@ function renderChips(){
     .map(([k,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+n+" "+(counts[k]||0)+"</button>").join("");
 }
 function renderStore(){
-  const sums={img:0,vid:0,aud:0,doc:0,oth:0};let total=0;
+  const sums={img:0,vid:0,aud:0,doc:0,note:0,oth:0};let total=0;
   files.forEach(m=>{sums[cat(m)]+=m.size;total+=m.size});
   $("#used").textContent=fmt(total);
   $("#quota").textContent="terpakai dari "+fmt(PLAN_QUOTA);
@@ -594,7 +603,7 @@ function hideCtx(){$("#ctx").style.display="none"}
 function showMenu(kind,id,x,y){
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
   const lk=kind==="folder"?(item.locked?[["Ubah kata sandi\u2026","chpw"],["Hapus kunci\u2026","unlk"]].concat(tokens[item.id]?[["Kunci sekarang","relock"]]:[]):[["Kunci dengan kata sandi\u2026","lock"]]):[];
-  const it0=(kind==="file"?[["Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Bagikan…","share"]],[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
+  const it0=(kind==="file"?[[cat(item)==="note"?"Buka":"Lihat","open"],["Unduh","dl"]]:[["Buka","openf"]]).concat(lk,[["Bagikan…","share"]],[["Ubah nama","ren"],["Pindah ke…","mv"],["Hapus","del"]]);
   const it=SH?it0.filter(([l,a])=>["open","dl","openf","ren","del"].includes(a)):it0;
   const c=$("#ctx");
   c.innerHTML=it.map(([l,a])=>'<button type="button" data-m="'+a+'"'+(a==="del"?' class="danger"':'')+'>'+l+'</button>').join("");
@@ -603,6 +612,72 @@ function showMenu(kind,id,x,y){
   c.style.top=Math.max(8,Math.min(y,innerHeight-c.offsetHeight-8))+"px";
   c.dataset.kind=kind;c.dataset.id=id;
 }
+
+/* ---------- catatan ---------- */
+const ned={m:null,folder:null,ro:false,dirty:false,t:0,busy:null};
+const setSt=t=>{$("#nst").textContent=t};
+function openAny(m){if(cat(m)==="note")openNote(m,m.folder_id);else openPreview(m)}
+async function openNote(m,fid){
+  ned.m=m||null;ned.folder=fid===undefined?cur:fid;ned.ro=RO();ned.dirty=false;
+  $("#ntitle").value=m?m.name:"";$("#nbody").value="";
+  $("#ntitle").readOnly=$("#nbody").readOnly=ned.ro;
+  setSt(ned.ro?"Hanya baca":"");
+  $("#ned").classList.add("on");
+  if(m){
+    $("#nbody").disabled=true;setSt("Memuat\u2026");
+    try{
+      const u=await signed(m);const t=await (await fetch(u,{cache:"no-store"})).text();
+      if(ned.m!==m)return;
+      $("#nbody").value=t;setSt(ned.ro?"Hanya baca":"");
+    }catch(e){setSt("Gagal memuat catatan.")}
+    $("#nbody").disabled=false;
+  }
+  (m?$("#nbody"):$("#ntitle")).focus();
+}
+function nDirty(){if(ned.ro)return;ned.dirty=true;setSt("Belum tersimpan\u2026");clearTimeout(ned.t);ned.t=setTimeout(saveNote,1000)}
+async function saveNote(){
+  clearTimeout(ned.t);
+  if(ned.busy)await ned.busy;
+  if(!ned.dirty||ned.ro)return;
+  const title=$("#ntitle").value.trim(),body=$("#nbody").value;
+  if(!ned.m&&!title&&!body){ned.dirty=false;return}
+  ned.dirty=false;let ok=true;
+  ned.busy=(async()=>{
+    setSt("Menyimpan\u2026");
+    const name=title||"Catatan tanpa judul";
+    const blob=new Blob([body],{type:"text/plain;charset=utf-8"});
+    const path=ned.m?ned.m.path:"shared/"+uid()+"-catatan.txt";
+    const fail=()=>{ok=false;ned.dirty=true;setSt("Gagal menyimpan. Coba lagi.")};
+    const up=await sb.storage.from(BUCKET).upload(path,blob,{upsert:true,contentType:"text/plain;charset=utf-8",cacheControl:"0"});
+    if(up.error)return fail();
+    const snippet=body.slice(0,200);
+    if(ned.m){
+      const r=await sb.from("files").update({name,size:blob.size,snippet}).eq("id",ned.m.id).select("id");
+      if(r.error||!r.data||!r.data.length)return fail();
+      Object.assign(ned.m,{name,size:blob.size,snippet});
+    }else{
+      const r=await sb.from("files").insert({name,size:blob.size,mime:"text/x-note",path,folder_id:ned.folder||null,snippet}).select("*").single();
+      if(r.error){await sb.storage.from(BUCKET).remove([path]);return fail()}
+      ned.m=r.data;
+    }
+    setSt("Tersimpan");
+  })();
+  try{await ned.busy}finally{ned.busy=null}
+  if(ok&&ned.dirty)saveNote();
+}
+async function closeNote(){
+  clearTimeout(ned.t);
+  if(ned.dirty)await saveNote();
+  if(ned.dirty){toast("Catatan belum tersimpan. Coba simpan lagi.",true);return}
+  $("#ned").classList.remove("on");ned.m=null;
+  await load();
+}
+$("#ntitle").oninput=$("#nbody").oninput=nDirty;
+$("#nclose").onclick=closeNote;
+$("#ned").addEventListener("click",e=>{if(e.target.id==="ned")closeNote()});
+$("#newn").onclick=()=>openNote(null,cur);
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&$("#ned").classList.contains("on")){e.preventDefault();saveNote()}});
+window.addEventListener("beforeunload",e=>{if(ned.dirty){e.preventDefault();e.returnValue=""}});
 
 /* ---------- pratinjau ---------- */
 function siblings(m){const c=cat(m);const l=visible.filter(x=>cat(x)===c);return l.some(x=>x.id===m.id)?l:[m]}
@@ -699,7 +774,7 @@ $("#main").addEventListener("click",e=>{
   const kind=card.dataset.kind,id=card.dataset.id,a=b.dataset.a;
   const item=kind==="file"?files.find(x=>x.id===id):fById(id);if(!item)return;
   if(a==="openf")nav(id);
-  else if(a==="open")openPreview(item);
+  else if(a==="open")openAny(item);
   else if(a==="dl")download(item);
   else if(a==="more"){const r=b.getBoundingClientRect();showMenu(kind,id,r.left,r.bottom+4)}
 });
@@ -708,7 +783,7 @@ $("#ctx").addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;
   const c=$("#ctx"),kind=c.dataset.kind,id=c.dataset.id;hideCtx();
   const item=kind==="file"?files.find(m=>m.id===id):fById(id);if(!item)return;
-  Promise.resolve(({open:()=>openPreview(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]()).finally(async()=>{if(prune())await load()});
+  Promise.resolve(({open:()=>openAny(item),dl:()=>download(item),openf:()=>nav(id),lock:()=>lockFolder(item),chpw:()=>changePw(item),unlk:()=>removeLock(item),relock:()=>relock(item),share:()=>shareItem(kind,item),ren:()=>rename(kind,item),mv:()=>moveItem(kind,item),del:()=>delItem(kind,item)})[b.dataset.m]()).finally(async()=>{if(prune())await load()});
 });
 document.addEventListener("click",e=>{if(!e.target.closest("#ctx")&&!e.target.closest('[data-a="more"]'))hideCtx()});
 window.addEventListener("scroll",hideCtx,true);
@@ -717,8 +792,8 @@ $("#mclose").onclick=closePreview;
 $("#mdl").onclick=()=>curMeta&&download(curMeta);
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closePreview()});
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if($("#dlg").classList.contains("on"))$("#dno").click();else{hideCtx();closePreview()}}
-  else if(e.key==="Backspace"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#modal").classList.contains("on")&&!$("#dlg").classList.contains("on")){e.preventDefault();$("#up").click()}
+  if(e.key==="Escape"){if($("#ned").classList.contains("on"))closeNote();else if($("#dlg").classList.contains("on"))$("#dno").click();else{hideCtx();closePreview()}}
+  else if(e.key==="Backspace"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#modal").classList.contains("on")&&!$("#ned").classList.contains("on")&&!$("#dlg").classList.contains("on")){e.preventDefault();$("#up").click()}
   else if($("#modal").classList.contains("on")){if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1)}
 });
 $("#mprev").onclick=()=>step(-1);$("#mnext").onclick=()=>step(1);
