@@ -358,6 +358,9 @@ const BUCKET="files";
 const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda upgrade.
 const SH=(location.hash.match(/^#s=([A-Za-z0-9]+)/)||[])[1]||null;let shared=null;
 const RO=()=>SH&&!(shared&&shared.role==="editor");
+/* ingat folder yang sedang dibuka lewat hash URL (#d=id) agar tetap di situ setelah refresh */
+let D0=null;try{if(!SH){const m=location.hash.match(/^#d=([^&]+)/);if(m)D0=decodeURIComponent(m[1])||null}}catch(_){}
+const syncHash=()=>{if(SH)return;try{const h=cur?"#d="+encodeURIComponent(cur):"";if(location.hash!==h)history.replaceState(null,"",location.pathname+location.search+h)}catch(_){}};
 let tokens={};
 const saveTokens=()=>{};
 const tokStr=()=>{for(const k in tokens)if(Date.now()-tokens[k].ts>7.5*3600e3)delete tokens[k];return Object.values(tokens).map(x=>x.t).join(",")};
@@ -404,6 +407,7 @@ async function load(){
   files=a.data||[];folders=b.data||[];
   try{const u=await sb.rpc("storage_usage");usage=(u.error||!Array.isArray(u.data))?null:u.data}catch(_){usage=null}
   if(cur&&!fById(cur))cur=null;
+  syncHash();
   await loadThumbs();
   renderAll();
 }
@@ -477,7 +481,13 @@ async function loadShared(){
   renderAll();
 }
 async function boot(){
-  if(!SH)return load();
+  if(!SH){
+    if(D0)cur=D0;
+    await load();
+    if(cur&&needLock(cur)){const t=cur;cur=null;syncHash();renderAll();await nav(t)}
+    else if(cur){pathOf(cur).forEach(f=>expanded.add(f.id));renderAll()}
+    return;
+  }
   document.body.classList.add("shared");
   const bar=$("#sharedbar");bar.hidden=false;
   const r=await sb.rpc("share_info",{p_token:SH});
@@ -517,7 +527,7 @@ function prune(){
   for(const id of Object.keys(tokens)){if(!keep.has(id)){endSess(tokens[id].t);delete tokens[id];dropped=true}}
   return dropped;
 }
-function go(id){cur=id||null;sel.clear();const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
+function go(id){cur=id||null;syncHash();sel.clear();const dropped=prune();filter="all";$("#q").value="";pathOf(cur).forEach(f=>expanded.add(f.id));if(SH){loadShared();return}renderAll();if(dropped)load()}
 function upload(file,fid,opts){
   const quiet=!!(opts&&opts.quiet);
   return new Promise(async resolve=>{
@@ -1716,6 +1726,32 @@ $("#mbody").addEventListener("touchend",e=>{
   const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)step(dx<0?1:-1);
 },{passive:true});
+})();
+</script>
+<script>
+/* Sinkron otomatis antar perangkat: muat ulang daftar saat tab kembali aktif, koneksi pulih, dan berkala. */
+(function(){
+  let busy=false,last=0;
+  function idle(){
+    if(document.hidden)return false;
+    if(selMode)return false;
+    if(document.querySelector(".modal.on,.veil.on"))return false;
+    const q=document.getElementById("queue");if(q&&q.children.length)return false;
+    return true;
+  }
+  async function refresh(force){
+    if(busy)return;
+    if(Date.now()-last<(force?3000:15000))return;
+    if(!idle())return;
+    busy=true;last=Date.now();
+    try{await load()}catch(_){}
+    busy=false;
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true)});
+  window.addEventListener("focus",()=>refresh(true));
+  window.addEventListener("online",()=>refresh(true));
+  window.addEventListener("pageshow",e=>{if(e.persisted)refresh(true)});
+  setInterval(()=>refresh(false),30000);
 })();
 </script>
 </body>
