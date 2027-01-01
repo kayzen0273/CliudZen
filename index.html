@@ -51,8 +51,8 @@
     <div class="coords" id="coords">Klik peta untuk memilih titik</div>
     <div class="route-info" id="routeInfo"></div>
     <div class="layer-switch">
-      <button id="btnJalan" class="on" onclick="gantiLayer('jalan')">Jalan</button>
-      <button id="btnGelap" onclick="gantiLayer('gelap')">Gelap</button>
+      <button id="btnStreet" class="on" onclick="gantiLayer('street')">Street</button>
+      <button id="btnStreetAlt" onclick="gantiLayer('streetAlt')">Street Alt</button>
       <button id="btnSatelit" onclick="gantiLayer('satelit')">Satelit</button>
     </div>
   </div>
@@ -202,7 +202,7 @@ const elCoords = document.getElementById('coords');
 const elRouteInfo = document.getElementById('routeInfo');
 
 let map, marker, routeLine;
-let layerJalan, layerGelap, layerSatelit;
+let layerStreet, layerStreetAlt, layerSatelit;
 let latTerpilih = null, lonTerpilih = null;
 
 function showStatus(msg, cls) {
@@ -249,28 +249,28 @@ function isiKodePos() {
   elPos.value = d ? d.kodepos : '';
 }
 
-// ===== PETA: CARTO Voyager (label jalan lengkap) + Dark + Esri Satelit =====
+// ===== PETA: Streetmap (CARTO Voyager) + Street Alt (Esri Street) + Satelit =====
 function initMap() {
   map = L.map('map', { center: [-6.4, 107.5], zoom: 9, maxZoom: 19 });
-  layerJalan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  layerStreet = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
     maxZoom: 19, subdomains: 'abcd', attribution: '&copy; CARTO'
   });
-  layerGelap = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd', attribution: '&copy; CARTO'
+  layerStreetAlt = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 17, attribution: '&copy; Esri'
   });
   layerSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: '&copy; Esri'
   });
-  layerJalan.addTo(map);
+  layerStreet.addTo(map);
   map.on('click', (e) => setMarker(e.latlng.lat, e.latlng.lng, true));
 }
 
 function gantiLayer(mode) {
-  [layerJalan, layerGelap, layerSatelit].forEach(l => map.removeLayer(l));
+  [layerStreet, layerStreetAlt, layerSatelit].forEach(l => map.removeLayer(l));
   document.querySelectorAll('.layer-switch button').forEach(b => b.classList.remove('on'));
-  if (mode === 'gelap') { layerGelap.addTo(map); document.getElementById('btnGelap').classList.add('on'); }
+  if (mode === 'streetAlt') { layerStreetAlt.addTo(map); document.getElementById('btnStreetAlt').classList.add('on'); }
   else if (mode === 'satelit') { layerSatelit.addTo(map); document.getElementById('btnSatelit').classList.add('on'); }
-  else { layerJalan.addTo(map); document.getElementById('btnJalan').classList.add('on'); }
+  else { layerStreet.addTo(map); document.getElementById('btnStreet').classList.add('on'); }
 }
 
 function setMarker(lat, lon, resolve) {
@@ -291,7 +291,6 @@ function setMarker(lat, lon, resolve) {
 
 // ===== RUTE JALAN via OSRM dari pusat kecamatan terdekat ke titik terpilih =====
 async function gambarRute(lat, lon) {
-  // Cari pusat kecamatan terdekat sebagai titik asal
   let best = null, bestDist = Infinity;
   for (const prov of Object.keys(WILAYAH)) {
     for (const kota of Object.keys(WILAYAH[prov])) {
@@ -313,7 +312,6 @@ async function gambarRute(lat, lon) {
     const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
     if (routeLine) map.removeLayer(routeLine);
     routeLine = L.polyline(coords, { color: '#f57f22', weight: 5, opacity: .95 }).addTo(map);
-    // Marker asal
     if (window._asalMarker) map.removeLayer(window._asalMarker);
     window._asalMarker = L.circleMarker([aLat, aLon], { radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2 }).addTo(map).bindPopup('Pusat kecamatan');
     map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
