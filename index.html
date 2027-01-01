@@ -29,12 +29,16 @@
   .result.show { display: block; }
   .map-wrap { position: relative; border: 2px solid #1e293b; border-radius: 10px; overflow: hidden; margin-bottom: 16px; box-shadow: 3px 3px 0 #1e293b; }
   #map { height: 260px; width: 100%; }
-  .coords { position: absolute; left: 8px; bottom: 8px; z-index: 500; background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; pointer-events: none; }
+  .coords { position: absolute; left: 8px; bottom: 8px; z-index: 500; background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; pointer-events: none; display: none; }
+  .coords.show { display: block; }
   .map-hint { font-size: 11px; color: #64748b; font-weight: 600; margin: -10px 0 14px; text-align: center; }
   .layer-switch { position: absolute; right: 8px; top: 8px; z-index: 500; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .layer-switch button { background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; }
   .layer-switch button.on { background: #3b82f6; color: #fff; }
-  .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; }
+  .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; display: none; }
+  .focus-btn.show { display: block; }
+  .map-empty { position: absolute; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(248,250,252,.85); font-size: 13px; font-weight: 700; color: #64748b; text-align: center; padding: 20px; pointer-events: none; }
+  .map-empty.hide { display: none; }
 </style>
 </head>
 <body>
@@ -47,15 +51,16 @@
   <label>Peta Lokasi</label>
   <div class="map-wrap">
     <div id="map"></div>
-    <div class="coords" id="coords">Memuat titik lokasi...</div>
+    <div class="map-empty" id="mapEmpty">Lokasi belum ditemukan.<br>Tekan "Deteksi Lokasi Otomatis" atau geser marker.</div>
+    <div class="coords" id="coords"></div>
     <div class="layer-switch">
       <button id="btnOSM" class="on" onclick="gantiLayer('osm')">OSM</button>
       <button id="btnTopo" onclick="gantiLayer('topo')">Topo</button>
       <button id="btnSatelit" onclick="gantiLayer('satelit')">Satelit</button>
     </div>
-    <button class="focus-btn" onclick="fokusMarker()">🎯 Fokus</button>
+    <button class="focus-btn" id="btnFocus" onclick="fokusMarker()">🎯 Fokus</button>
   </div>
-  <p class="map-hint">Geser marker untuk memilih lokasi</p>
+  <p class="map-hint">Lokasi akan muncul setelah ditemukan</p>
 
   <label>Provinsi</label>
   <select id="provinsi" onchange="isiKota()"><option value="">-- Pilih Provinsi --</option></select>
@@ -198,6 +203,8 @@ const elPos  = document.getElementById('kodepos');
 const elStatus = document.getElementById('status');
 const elResult = document.getElementById('result');
 const elCoords = document.getElementById('coords');
+const elMapEmpty = document.getElementById('mapEmpty');
+const elBtnFocus = document.getElementById('btnFocus');
 
 let map, marker;
 let layerOSM, layerTopo, layerSatelit;
@@ -249,7 +256,7 @@ function isiKodePos() {
 
 // ===== PETA =====
 function initMap() {
-  map = L.map('map', { center: [-6.4, 107.5], zoom: 9, maxZoom: 19 });
+  map = L.map('map', { center: [-6.4, 107.5], zoom: 5, maxZoom: 19 });
   layerOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap'
   });
@@ -260,9 +267,7 @@ function initMap() {
     maxZoom: 19, attribution: '&copy; Esri'
   });
   layerOSM.addTo(map);
-
-  // Marker awal: lokasi saat ini = pusat peta default
-  setMarker(-6.4, 107.5, false);
+  // Tidak ada marker awal. Map-empty overlay menutupi sampai lokasi ditemukan.
 }
 
 function gantiLayer(mode) {
@@ -277,6 +282,9 @@ function gantiLayer(mode) {
 function setMarker(lat, lon, resolve) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  elCoords.classList.add('show');
+  elMapEmpty.classList.add('hide');
+  elBtnFocus.classList.add('show');
   if (!marker) {
     marker = L.marker([lat, lon], { draggable: true }).addTo(map).bindPopup('Lokasi saat ini');
     marker.on('dragend', (e) => {
@@ -346,7 +354,7 @@ function simpanLokasi() {
   };
   if (!data.provinsi || !data.kota || !data.kecamatan || !data.kodepos) { showStatus('Semua field wajib diisi.', 'err'); return; }
   if (!/^\d{5}$/.test(data.kodepos)) { showStatus('Kode pos harus 5 digit angka.', 'err'); return; }
-  if (data.latitude === null || data.longitude === null) { showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err'); return; }
+  if (data.latitude === null || data.longitude === null) { showStatus('Lokasi belum ditemukan. Tekan Deteksi Lokasi.', 'err'); return; }
   elResult.innerHTML = `<b>✅ Lokasi tersimpan:</b><br>Provinsi: ${data.provinsi}<br>Kota/Kabupaten: ${data.kota}<br>Kecamatan: ${data.kecamatan}<br>Kode Pos: ${data.kodepos}<br>Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
   elResult.classList.add('show');
   showStatus('Data berhasil disimpan.', 'ok');
