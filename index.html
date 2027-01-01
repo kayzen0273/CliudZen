@@ -426,4 +426,12 @@ function simpanLokasi() {
   if (data.latitude === null || data.longitude === null) { showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err'); return; }
   elResult.innerHTML = `<b>✅ Lokasi tersimpan:</b><br>Provinsi: ${data.provinsi}<br>Kota/Kabupaten: ${data.kota}<br>Kecamatan: ${data.kecamatan}<br>Kode Pos: ${data.kodepos}<br>Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
   elResult.classList.add('show');
- 
+  showStatus('Data berhasil disimpan.', 'ok');
+  console.log('DATA LOKASI:', data);
+}
+
+isiProvinsi();
+initMap();
+</script>
+</body>
+</html>
