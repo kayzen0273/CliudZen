@@ -109,6 +109,7 @@
 
 <script>
 const BASE = "https://cdn.jsdelivr.net/gh/ibnux/area-indonesia@master/data/";
+const WILAYAH_API = "https://wilayah.id/api/";
 
 const elProv = document.getElementById('provinsi');
 const elKota = document.getElementById('kota');
@@ -126,6 +127,7 @@ let dataKecamatan = [];
 
 async function fetchJSON(url) {
   const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
 
@@ -213,16 +215,55 @@ function setMarker(lat, lon, reverse) {
       const p = e.target.getLatLng();
       latTerpilih = p.lat; lonTerpilih = p.lng;
       elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
-      if (reverse) reverseGeocode(p.lat, p.lng);
+      if (reverse) resolveWilayah(p.lat, p.lng);
     });
   } else {
     marker.setLatLng([lat, lon]);
   }
   map.setView([lat, lon], 15);
-  if (reverse) reverseGeocode(lat, lon);
+  if (reverse) resolveWilayah(lat, lon);
 }
 
-async function reverseGeocode(lat, lon) {
+// Resolusi wilayah utama: API wilayah.id (akurat, berbasis kode resmi)
+async function resolveWilayah(lat, lon) {
+  showStatus('Mencari wilayah berdasarkan koordinat...', '');
+  try {
+    const res = await fetch(`${WILAYAH_API}/reverse?lat=${lat}&lng=${lon}`);
+    if (!res.ok) throw new Error('wilayah.id gagal');
+    const data = await res.json();
+    // Struktur umum: { data: { provinsi: {code, name}, kota: {...}, kecamatan: {...}, desa: {...} } }
+    const d = data.data || data;
+    const provName = (d.provinsi && (d.provinsi.name || d.provinsi.nama)) || '';
+    const kotaName = (d.kota && (d.kota.name || d.kota.nama)) || '';
+    const kecName  = (d.kecamatan && (d.kecamatan.name || d.kecamatan.nama)) || '';
+
+    await pilihWilayah(provName, kotaName, kecName);
+    showStatus(`Wilayah terdeteksi: ${provName}, ${kotaName}, ${kecName}`, 'ok');
+  } catch (e) {
+    // Fallback ke Nominatim + pencocokan nama
+    await fallbackNominatim(lat, lon);
+  }
+}
+
+async function pilihWilayah(provName, kotaName, kecName) {
+  const prov = dataProvinsi.find(p => normal(p.nama) === normal(provName) || normal(p.nama).includes(normal(provName)) || normal(provName).includes(normal(p.nama)));
+  if (prov) {
+    elProv.value = prov.id;
+    await isiKota();
+    const kota = dataKota.find(k => normal(k.nama) === normal(kotaName) || normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama)));
+    if (kota) {
+      elKota.value = kota.id;
+      await isiKecamatan();
+      const kec = dataKecamatan.find(c => normal(c.nama) === normal(kecName) || normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama)));
+      if (kec) {
+        elKec.value = kec.id;
+        isiKodePos();
+      }
+    }
+  }
+}
+
+async function fallbackNominatim(lat, lon) {
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
@@ -234,30 +275,10 @@ async function reverseGeocode(lat, lon) {
     const kotaName = a.city || a.county || a.city_district || '';
     const kecName  = a.suburb || a.town || a.village || a.subdistrict || a.municipality || '';
 
-    const prov = dataProvinsi.find(p =>
-      normal(p.nama).includes(normal(provName)) || normal(provName).includes(normal(p.nama))
-    );
-    if (prov) {
-      elProv.value = prov.id;
-      await isiKota();
-      const kota = dataKota.find(k =>
-        normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama))
-      );
-      if (kota) {
-        elKota.value = kota.id;
-        await isiKecamatan();
-        const kec = dataKecamatan.find(c =>
-          normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama))
-        );
-        if (kec) {
-          elKec.value = kec.id;
-          isiKodePos();
-        }
-      }
-    }
-    showStatus(`Lokasi: ${data.display_name}`, 'ok');
+    await pilihWilayah(provName, kotaName, kecName);
+    showStatus(`Wilayah (fallback): ${data.display_name}`, 'ok');
   } catch (e) {
-    showStatus('Gagal reverse geocoding.', 'err');
+    showStatus('Gagal menentukan wilayah dari koordinat.', 'err');
   }
 }
 
