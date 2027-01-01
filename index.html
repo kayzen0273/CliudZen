@@ -108,75 +108,7 @@
 </div>
 
 <script>
-const WILAYAH = {
-  "Jawa Barat": {
-    "Kabupaten Indramayu": {
-      "Kertasemaya": ["45274"],
-      "Jatibarang": ["45273"],
-      "Indramayu": ["45212", "45213", "45214"],
-      "Sindang": ["45281"],
-      "Balongan": ["45219"]
-    },
-    "Kota Bandung": {
-      "Coblong": ["40132", "40133"],
-      "Sukajadi": ["40162", "40163"],
-      "Cicendo": ["40171", "40172"]
-    },
-    "Kabupaten Bandung": {
-      "Soreang": ["40911", "40912"],
-      "Banjaran": ["40377"],
-      "Cileunyi": ["40622"]
-    }
-  },
-  "DKI Jakarta": {
-    "Jakarta Selatan": {
-      "Kebayoran Baru": ["12110", "12120"],
-      "Tebet": ["12810", "12820"],
-      "Mampang Prapatan": ["12790"]
-    },
-    "Jakarta Pusat": {
-      "Menteng": ["10310", "10320"],
-      "Gambir": ["10110"],
-      "Tanah Abang": ["10210", "10220"]
-    },
-    "Jakarta Barat": {
-      "Grogol Petamburan": ["11450", "11460"],
-      "Kebon Jeruk": ["11530"]
-    }
-  },
-  "Jawa Tengah": {
-    "Kota Semarang": {
-      "Semarang Tengah": ["50131", "50132"],
-      "Banyumanik": ["50263", "50264"],
-      "Tembalang": ["50271", "50272"]
-    },
-    "Kabupaten Cilacap": {
-      "Cilacap Selatan": ["53211", "53212"],
-      "Kroya": ["53282"]
-    }
-  },
-  "Jawa Timur": {
-    "Kota Surabaya": {
-      "Gubeng": ["60281", "60282"],
-      "Rungkut": ["60293", "60294"],
-      "Tegalsari": ["60261"]
-    },
-    "Kota Malang": {
-      "Klojen": ["65111", "65112"],
-      "Lowokwaru": ["65141", "65142"]
-    }
-  },
-  "Bali": {
-    "Kota Denpasar": {
-      "Denpasar Selatan": ["80221", "80222"],
-      "Denpasar Barat": ["80112", "80113"]
-    },
-    "Kabupaten Badung": {
-      "Kuta": ["80361"],
-      "Mengwi": ["80351"]
-    }
-  }
-};
+const BASE = "https://cdn.jsdelivr.net/gh/ibnux/area-indonesia@master/data/";
 
 const elProv = document.getElementById('provinsi');
 const elKota = document.getElementById('kota');
@@ -188,6 +120,76 @@ const elCoords = document.getElementById('coords');
 
 let map, marker;
 let latTerpilih = null, lonTerpilih = null;
+let dataProvinsi = [];
+let dataKota = [];
+let dataKecamatan = [];
+
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  return res.json();
+}
+
+async function initWilayah() {
+  try {
+    dataProvinsi = await fetchJSON(BASE + "provinsi.json");
+    elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
+    dataProvinsi.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.nama;
+      elProv.appendChild(o);
+    });
+  } catch (e) {
+    showStatus('Gagal memuat data provinsi.', 'err');
+  }
+}
+
+async function isiKota() {
+  const provId = elProv.value;
+  elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
+  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
+  elPos.value = '';
+  elKec.disabled = true;
+  if (!provId) { elKota.disabled = true; return; }
+  elKota.disabled = false;
+  try {
+    dataKota = await fetchJSON(BASE + `kota/${provId}.json`);
+    dataKota.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(k => {
+      const o = document.createElement('option');
+      o.value = k.id; o.textContent = k.nama;
+      elKota.appendChild(o);
+    });
+  } catch (e) {
+    showStatus('Gagal memuat data kota.', 'err');
+  }
+}
+
+async function isiKecamatan() {
+  const kotaId = elKota.value;
+  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
+  elPos.value = '';
+  if (!kotaId) { elKec.disabled = true; return; }
+  elKec.disabled = false;
+  try {
+    dataKecamatan = await fetchJSON(BASE + `kecamatan/${kotaId}.json`);
+    dataKecamatan.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(c => {
+      const o = document.createElement('option');
+      o.value = c.id; o.textContent = c.nama;
+      elKec.appendChild(o);
+    });
+  } catch (e) {
+    showStatus('Gagal memuat data kecamatan.', 'err');
+  }
+}
+
+function isiKodePos() {
+  const kec = dataKecamatan.find(c => c.id === elKec.value);
+  elPos.value = kec && kec.kodepos ? kec.kodepos : '';
+}
+
+function showStatus(msg, cls) {
+  elStatus.textContent = msg;
+  elStatus.className = 'status show ' + (cls || '');
+}
 
 function initMap() {
   map = L.map('map').setView([-6.4, 107.5], 9);
@@ -228,85 +230,41 @@ async function reverseGeocode(lat, lon) {
     );
     const data = await res.json();
     const a = data.address || {};
-    const prov = a.state || a.region || '';
-    const kota = a.city || a.county || a.city_district || '';
-    const kec  = a.suburb || a.town || a.village || a.subdistrict || '';
-    const pos  = a.postcode || '';
+    const provName = a.state || a.region || '';
+    const kotaName = a.city || a.county || a.city_district || '';
+    const kecName  = a.suburb || a.town || a.village || a.subdistrict || a.municipality || '';
 
-    const cocokProv = Object.keys(WILAYAH).find(p =>
-      p.toLowerCase().includes(prov.toLowerCase()) || prov.toLowerCase().includes(p.toLowerCase())
+    const prov = dataProvinsi.find(p =>
+      normal(p.nama).includes(normal(provName)) || normal(provName).includes(normal(p.nama))
     );
-    if (cocokProv) {
-      elProv.value = cocokProv;
-      isiKota();
-      const cocokKota = Object.keys(WILAYAH[cocokProv]).find(k =>
-        k.toLowerCase().includes(kota.toLowerCase()) || kota.toLowerCase().includes(k.toLowerCase())
+    if (prov) {
+      elProv.value = prov.id;
+      await isiKota();
+      const kota = dataKota.find(k =>
+        normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama))
       );
-      if (cocokKota) {
-        elKota.value = cocokKota;
-        isiKecamatan();
-        const cocokKec = Object.keys(WILAYAH[cocokProv][cocokKota]).find(c =>
-          c.toLowerCase().includes(kec.toLowerCase()) || kec.toLowerCase().includes(c.toLowerCase())
+      if (kota) {
+        elKota.value = kota.id;
+        await isiKecamatan();
+        const kec = dataKecamatan.find(c =>
+          normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama))
         );
-        if (cocokKec) {
-          elKec.value = cocokKec;
+        if (kec) {
+          elKec.value = kec.id;
           isiKodePos();
         }
       }
     }
-    if (pos) elPos.value = pos;
     showStatus(`Lokasi: ${data.display_name}`, 'ok');
   } catch (e) {
     showStatus('Gagal reverse geocoding.', 'err');
   }
 }
 
-function isiProvinsi() {
-  elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
-  Object.keys(WILAYAH).sort().forEach(p => {
-    const o = document.createElement('option');
-    o.value = p; o.textContent = p;
-    elProv.appendChild(o);
-  });
-}
-
-function isiKota() {
-  const p = elProv.value;
-  elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
-  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = '';
-  elKec.disabled = true;
-  if (!p) { elKota.disabled = true; return; }
-  elKota.disabled = false;
-  Object.keys(WILAYAH[p]).sort().forEach(k => {
-    const o = document.createElement('option');
-    o.value = k; o.textContent = k;
-    elKota.appendChild(o);
-  });
-}
-
-function isiKecamatan() {
-  const p = elProv.value, k = elKota.value;
-  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = '';
-  if (!p || !k) { elKec.disabled = true; return; }
-  elKec.disabled = false;
-  Object.keys(WILAYAH[p][k]).sort().forEach(c => {
-    const o = document.createElement('option');
-    o.value = c; o.textContent = c;
-    elKec.appendChild(o);
-  });
-}
-
-function isiKodePos() {
-  const p = elProv.value, k = elKota.value, c = elKec.value;
-  const arr = (p && k && c) ? WILAYAH[p][k][c] : [];
-  elPos.value = arr.length ? arr[0] : '';
-}
-
-function showStatus(msg, cls) {
-  elStatus.textContent = msg;
-  elStatus.className = 'status show ' + (cls || '');
+function normal(s) {
+  return String(s || '').toLowerCase()
+    .replace(/^(kabupaten|kab\.|kota|kecamatan|kec\.)\s*/,'')
+    .replace(/[^a-z0-9]/g,'');
 }
 
 function deteksiGPS() {
@@ -331,9 +289,9 @@ function deteksiGPS() {
 
 function simpanLokasi() {
   const data = {
-    provinsi: elProv.value,
-    kota: elKota.value,
-    kecamatan: elKec.value,
+    provinsi: elProv.options[elProv.selectedIndex]?.text || '',
+    kota: elKota.options[elKota.selectedIndex]?.text || '',
+    kecamatan: elKec.options[elKec.selectedIndex]?.text || '',
     kodepos: elPos.value.trim(),
     latitude: latTerpilih,
     longitude: lonTerpilih
@@ -362,7 +320,7 @@ function simpanLokasi() {
   console.log('DATA LOKASI:', data);
 }
 
-isiProvinsi();
+initWilayah();
 initMap();
 </script>
 </body>
