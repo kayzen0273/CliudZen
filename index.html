@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Form Lokasi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -13,14 +15,14 @@
   }
   .card {
     background: #fff; border: 2px solid #1e293b; border-radius: 14px;
-    box-shadow: 5px 5px 0 #1e293b; width: 100%; max-width: 430px; padding: 24px;
+    box-shadow: 5px 5px 0 #1e293b; width: 100%; max-width: 460px; padding: 24px;
   }
   h1 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
   .sub { font-size: 13px; color: #64748b; margin-bottom: 20px; }
   .btn-gps {
     width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #1e293b;
     background: #3b82f6; color: #fff; font-weight: 800; font-size: 14px;
-    cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-bottom: 18px;
+    cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-bottom: 14px;
   }
   .btn-gps:active { box-shadow: 0 0 0; transform: translate(2px, 2px); }
   .btn-gps:disabled { opacity: .6; cursor: wait; }
@@ -32,7 +34,6 @@
   }
   select:focus, input:focus { background: #fff; border-color: #3b82f6; }
   select:disabled { opacity: .5; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .status {
     font-size: 12px; font-weight: 600; margin-bottom: 14px; padding: 10px;
     border-radius: 8px; border: 2px solid #1e293b; background: #f8fafc;
@@ -52,16 +53,36 @@
     background: #f1f5f9; font-size: 13px; line-height: 1.7; display: none;
   }
   .result.show { display: block; }
-  .result b { color: #1e293b; }
+  .map-wrap {
+    position: relative; border: 2px solid #1e293b; border-radius: 10px;
+    overflow: hidden; margin-bottom: 16px; box-shadow: 3px 3px 0 #1e293b;
+  }
+  #map { height: 240px; width: 100%; }
+  .coords {
+    position: absolute; left: 8px; bottom: 8px; z-index: 500;
+    background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 5px 9px; border-radius: 6px; pointer-events: none;
+  }
+  .map-hint {
+    font-size: 11px; color: #64748b; font-weight: 600;
+    margin: -10px 0 14px; text-align: center;
+  }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>📍 Form Lokasi</h1>
-  <p class="sub">Lengkapi wilayah administrasi Anda.</p>
+  <p class="sub">Lengkapi wilayah administrasi Anda atau pilih titik di peta.</p>
 
   <button class="btn-gps" id="btnGps" onclick="deteksiGPS()">📡 Deteksi Lokasi Otomatis</button>
   <div class="status" id="status"></div>
+
+  <label>Peta Lokasi</label>
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="coords" id="coords">Klik peta untuk memilih titik</div>
+  </div>
+  <p class="map-hint">Klik peta atau geser marker untuk memilih lokasi</p>
 
   <label>Provinsi</label>
   <select id="provinsi" onchange="isiKota()">
@@ -87,7 +108,6 @@
 </div>
 
 <script>
-// Data wilayah (bisa diperluas)
 const WILAYAH = {
   "Jawa Barat": {
     "Kabupaten Indramayu": {
@@ -164,6 +184,82 @@ const elKec  = document.getElementById('kecamatan');
 const elPos  = document.getElementById('kodepos');
 const elStatus = document.getElementById('status');
 const elResult = document.getElementById('result');
+const elCoords = document.getElementById('coords');
+
+let map, marker;
+let latTerpilih = null, lonTerpilih = null;
+
+function initMap() {
+  map = L.map('map').setView([-6.4, 107.5], 9);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  map.on('click', (e) => {
+    setMarker(e.latlng.lat, e.latlng.lng, true);
+  });
+}
+
+function setMarker(lat, lon, reverse) {
+  latTerpilih = lat;
+  lonTerpilih = lon;
+  elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  if (!marker) {
+    marker = L.marker([lat, lon], { draggable: true }).addTo(map);
+    marker.on('dragend', (e) => {
+      const p = e.target.getLatLng();
+      latTerpilih = p.lat; lonTerpilih = p.lng;
+      elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
+      if (reverse) reverseGeocode(p.lat, p.lng);
+    });
+  } else {
+    marker.setLatLng([lat, lon]);
+  }
+  map.setView([lat, lon], 15);
+  if (reverse) reverseGeocode(lat, lon);
+}
+
+async function reverseGeocode(lat, lon) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+      { headers: { 'Accept-Language': 'id' } }
+    );
+    const data = await res.json();
+    const a = data.address || {};
+    const prov = a.state || a.region || '';
+    const kota = a.city || a.county || a.city_district || '';
+    const kec  = a.suburb || a.town || a.village || a.subdistrict || '';
+    const pos  = a.postcode || '';
+
+    const cocokProv = Object.keys(WILAYAH).find(p =>
+      p.toLowerCase().includes(prov.toLowerCase()) || prov.toLowerCase().includes(p.toLowerCase())
+    );
+    if (cocokProv) {
+      elProv.value = cocokProv;
+      isiKota();
+      const cocokKota = Object.keys(WILAYAH[cocokProv]).find(k =>
+        k.toLowerCase().includes(kota.toLowerCase()) || kota.toLowerCase().includes(k.toLowerCase())
+      );
+      if (cocokKota) {
+        elKota.value = cocokKota;
+        isiKecamatan();
+        const cocokKec = Object.keys(WILAYAH[cocokProv][cocokKota]).find(c =>
+          c.toLowerCase().includes(kec.toLowerCase()) || kec.toLowerCase().includes(c.toLowerCase())
+        );
+        if (cocokKec) {
+          elKec.value = cocokKec;
+          isiKodePos();
+        }
+      }
+    }
+    if (pos) elPos.value = pos;
+    showStatus(`Lokasi: ${data.display_name}`, 'ok');
+  } catch (e) {
+    showStatus('Gagal reverse geocoding.', 'err');
+  }
+}
 
 function isiProvinsi() {
   elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
@@ -223,46 +319,7 @@ function deteksiGPS() {
   btn.textContent = '⏳ Mendeteksi lokasi...';
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude } = pos.coords;
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
-        { headers: { 'Accept-Language': 'id' } }
-      );
-      const data = await res.json();
-      const a = data.address || {};
-      const prov = a.state || a.region || '';
-      const kota = a.city || a.county || a.city_district || '';
-      const kec  = a.suburb || a.town || a.village || a.subdistrict || '';
-      const pos  = a.postcode || '';
-
-      // Normalisasi nama agar cocok dengan data
-      const cocokProv = Object.keys(WILAYAH).find(p =>
-        p.toLowerCase().includes(prov.toLowerCase()) || prov.toLowerCase().includes(p.toLowerCase())
-      );
-      if (cocokProv) {
-        elProv.value = cocokProv;
-        isiKota();
-        const cocokKota = Object.keys(WILAYAH[cocokProv]).find(k =>
-          k.toLowerCase().includes(kota.toLowerCase()) || kota.toLowerCase().includes(k.toLowerCase())
-        );
-        if (cocokKota) {
-          elKota.value = cocokKota;
-          isiKecamatan();
-          const cocokKec = Object.keys(WILAYAH[cocokProv][cocokKota]).find(c =>
-            c.toLowerCase().includes(kec.toLowerCase()) || kec.toLowerCase().includes(c.toLowerCase())
-          );
-          if (cocokKec) {
-            elKec.value = cocokKec;
-            isiKodePos();
-          }
-        }
-      }
-      if (pos) elPos.value = pos;
-
-      showStatus(`Lokasi terdeteksi: ${data.display_name}`, 'ok');
-    } catch (e) {
-      showStatus('Gagal mengambil data alamat dari koordinat.', 'err');
-    }
+    setMarker(latitude, longitude, true);
     btn.disabled = false;
     btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, (err) => {
@@ -277,7 +334,9 @@ function simpanLokasi() {
     provinsi: elProv.value,
     kota: elKota.value,
     kecamatan: elKec.value,
-    kodepos: elPos.value.trim()
+    kodepos: elPos.value.trim(),
+    latitude: latTerpilih,
+    longitude: lonTerpilih
   };
   if (!data.provinsi || !data.kota || !data.kecamatan || !data.kodepos) {
     showStatus('Semua field wajib diisi.', 'err');
@@ -287,18 +346,24 @@ function simpanLokasi() {
     showStatus('Kode pos harus 5 digit angka.', 'err');
     return;
   }
+  if (data.latitude === null || data.longitude === null) {
+    showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err');
+    return;
+  }
   elResult.innerHTML =
     `<b>✅ Lokasi tersimpan:</b><br>
      Provinsi: ${data.provinsi}<br>
      Kota/Kabupaten: ${data.kota}<br>
      Kecamatan: ${data.kecamatan}<br>
-     Kode Pos: ${data.kodepos}`;
+     Kode Pos: ${data.kodepos}<br>
+     Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
   elResult.classList.add('show');
   showStatus('Data berhasil disimpan.', 'ok');
   console.log('DATA LOKASI:', data);
 }
 
 isiProvinsi();
+initMap();
 </script>
 </body>
 </html>
