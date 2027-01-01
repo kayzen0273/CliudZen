@@ -36,6 +36,7 @@
   .layer-switch button.on { background: #3b82f6; color: #fff; }
   .route-info { position: absolute; left: 8px; top: 8px; z-index: 500; background: rgba(16,185,129,.95); color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 6px; display: none; }
   .route-info.show { display: block; }
+  .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; }
 </style>
 </head>
 <body>
@@ -55,6 +56,7 @@
       <button id="btnTopo" onclick="gantiLayer('topo')">Topo</button>
       <button id="btnSatelit" onclick="gantiLayer('satelit')">Satelit</button>
     </div>
+    <button class="focus-btn" onclick="fokusMarker()">🎯 Fokus</button>
   </div>
   <p class="map-hint">Klik peta atau geser marker untuk memilih lokasi</p>
 
@@ -204,6 +206,7 @@ const elRouteInfo = document.getElementById('routeInfo');
 let map, marker, routeLine;
 let layerOSM, layerTopo, layerSatelit;
 let latTerpilih = null, lonTerpilih = null;
+let sudahFokusAwal = false;
 
 function showStatus(msg, cls) {
   elStatus.textContent = msg;
@@ -273,6 +276,7 @@ function gantiLayer(mode) {
   else { layerOSM.addTo(map); document.getElementById('btnOSM').classList.add('on'); }
 }
 
+// ===== SET MARKER: tidak mengubah pusat/zoom peta =====
 function setMarker(lat, lon, resolve) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
@@ -284,12 +288,22 @@ function setMarker(lat, lon, resolve) {
       elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
       if (resolve) { deteksiWilayahTerdekat(p.lat, p.lng); gambarRute(p.lat, p.lng); }
     });
-  } else { marker.setLatLng([lat, lon]); }
-  map.setView([lat, lon], 16);
+  } else {
+    marker.setLatLng([lat, lon]);
+  }
+  // Jangan panggil map.setView / panTo — biarkan peta diam di posisinya.
   if (resolve) { deteksiWilayahTerdekat(lat, lon); gambarRute(lat, lon); }
 }
 
-// ===== RUTE JALAN via OSRM =====
+function fokusMarker() {
+  if (marker) {
+    map.setView(marker.getLatLng(), 16);
+  } else {
+    showStatus('Belum ada titik yang dipilih.', 'err');
+  }
+}
+
+// ===== RUTE JALAN via OSRM: hanya fitBounds sekali =====
 async function gambarRute(lat, lon) {
   let best = null, bestDist = Infinity;
   for (const prov of Object.keys(WILAYAH)) {
@@ -314,7 +328,11 @@ async function gambarRute(lat, lon) {
     routeLine = L.polyline(coords, { color: '#f57f22', weight: 5, opacity: .95 }).addTo(map);
     if (window._asalMarker) map.removeLayer(window._asalMarker);
     window._asalMarker = L.circleMarker([aLat, aLon], { radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2 }).addTo(map).bindPopup('Pusat kecamatan');
-    map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+    // fitBounds hanya sekali saat titik pertama dipilih
+    if (!sudahFokusAwal) {
+      map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+      sudahFokusAwal = true;
+    }
     const km = (data.routes[0].distance / 1000).toFixed(1);
     const menit = Math.round(data.routes[0].duration / 60);
     elRouteInfo.textContent = `🛣️ ${km} km · ${menit} menit`;
