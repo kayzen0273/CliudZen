@@ -265,8 +265,6 @@ function initMap() {
     maxZoom: 19, attribution: '&copy; Esri'
   });
   layerOSM.addTo(map);
-
-  // Klik peta TIDAK melakukan apa-apa. Marker hanya pindah via drag atau GPS.
 }
 
 function gantiLayer(mode) {
@@ -304,7 +302,7 @@ function fokusMarker() {
   }
 }
 
-// ===== RUTE JALAN via OSRM: hanya fitBounds sekali =====
+// ===== RUTE JALAN via OSRM (tanpa titik hijau) =====
 async function gambarRute(lat, lon) {
   let best = null, bestDist = Infinity;
   for (const prov of Object.keys(WILAYAH)) {
@@ -327,8 +325,6 @@ async function gambarRute(lat, lon) {
     const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
     if (routeLine) map.removeLayer(routeLine);
     routeLine = L.polyline(coords, { color: '#f57f22', weight: 5, opacity: .95 }).addTo(map);
-    if (window._asalMarker) map.removeLayer(window._asalMarker);
-    window._asalMarker = L.circleMarker([aLat, aLon], { radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2 }).addTo(map).bindPopup('Pusat kecamatan');
     if (!sudahFokusAwal) {
       map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
       sudahFokusAwal = true;
