@@ -8,72 +8,35 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: #eef2f6; color: #1e293b; min-height: 100vh;
-    display: flex; justify-content: center; align-items: center; padding: 16px;
-  }
-  .card {
-    background: #fff; border: 2px solid #1e293b; border-radius: 14px;
-    box-shadow: 5px 5px 0 #1e293b; width: 100%; max-width: 460px; padding: 24px;
-  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #eef2f6; color: #1e293b; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 16px; }
+  .card { background: #fff; border: 2px solid #1e293b; border-radius: 14px; box-shadow: 5px 5px 0 #1e293b; width: 100%; max-width: 460px; padding: 24px; }
   h1 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
   .sub { font-size: 13px; color: #64748b; margin-bottom: 20px; }
-  .btn-gps {
-    width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #1e293b;
-    background: #3b82f6; color: #fff; font-weight: 800; font-size: 14px;
-    cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-bottom: 14px;
-  }
+  .btn-gps { width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #1e293b; background: #3b82f6; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-bottom: 14px; }
   .btn-gps:active { box-shadow: 0 0 0; transform: translate(2px, 2px); }
   .btn-gps:disabled { opacity: .6; cursor: wait; }
   label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 6px; text-transform: uppercase; color: #475569; }
-  select, input {
-    width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #1e293b;
-    background: #f8fafc; font-size: 14px; font-weight: 600; color: #1e293b;
-    outline: none; margin-bottom: 16px; appearance: none;
-  }
+  select, input { width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #1e293b; background: #f8fafc; font-size: 14px; font-weight: 600; color: #1e293b; outline: none; margin-bottom: 16px; appearance: none; }
   select:focus, input:focus { background: #fff; border-color: #3b82f6; }
   select:disabled { opacity: .5; }
-  .status {
-    font-size: 12px; font-weight: 600; margin-bottom: 14px; padding: 10px;
-    border-radius: 8px; border: 2px solid #1e293b; background: #f8fafc;
-    display: none;
-  }
+  .status { font-size: 12px; font-weight: 600; margin-bottom: 14px; padding: 10px; border-radius: 8px; border: 2px solid #1e293b; background: #f8fafc; display: none; }
   .status.show { display: block; }
   .status.ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
   .status.err { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
-  .btn-save {
-    width: 100%; padding: 14px; border-radius: 10px; border: 2px solid #1e293b;
-    background: #f57f22; color: #fff; font-weight: 800; font-size: 15px;
-    cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-top: 6px;
-  }
+  .btn-save { width: 100%; padding: 14px; border-radius: 10px; border: 2px solid #1e293b; background: #f57f22; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: 3px 3px 0 #1e293b; margin-top: 6px; }
   .btn-save:active { box-shadow: 0 0 0; transform: translate(2px, 2px); }
-  .result {
-    margin-top: 18px; padding: 14px; border-radius: 10px; border: 2px solid #1e293b;
-    background: #f1f5f9; font-size: 13px; line-height: 1.7; display: none;
-  }
+  .result { margin-top: 18px; padding: 14px; border-radius: 10px; border: 2px solid #1e293b; background: #f1f5f9; font-size: 13px; line-height: 1.7; display: none; }
   .result.show { display: block; }
-  .map-wrap {
-    position: relative; border: 2px solid #1e293b; border-radius: 10px;
-    overflow: hidden; margin-bottom: 16px; box-shadow: 3px 3px 0 #1e293b;
-  }
+  .map-wrap { position: relative; border: 2px solid #1e293b; border-radius: 10px; overflow: hidden; margin-bottom: 16px; box-shadow: 3px 3px 0 #1e293b; }
   #map { height: 240px; width: 100%; }
-  .coords {
-    position: absolute; left: 8px; bottom: 8px; z-index: 500;
-    background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700;
-    padding: 5px 9px; border-radius: 6px; pointer-events: none;
-  }
-  .map-hint {
-    font-size: 11px; color: #64748b; font-weight: 600;
-    margin: -10px 0 14px; text-align: center;
-  }
+  .coords { position: absolute; left: 8px; bottom: 8px; z-index: 500; background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; pointer-events: none; }
+  .map-hint { font-size: 11px; color: #64748b; font-weight: 600; margin: -10px 0 14px; text-align: center; }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>📍 Form Lokasi</h1>
   <p class="sub">Lengkapi wilayah administrasi Anda atau pilih titik di peta.</p>
-
   <button class="btn-gps" id="btnGps" onclick="deteksiGPS()">📡 Deteksi Lokasi Otomatis</button>
   <div class="status" id="status"></div>
 
@@ -85,31 +48,24 @@
   <p class="map-hint">Klik peta atau geser marker untuk memilih lokasi</p>
 
   <label>Provinsi</label>
-  <select id="provinsi" onchange="isiKota()">
-    <option value="">-- Pilih Provinsi --</option>
-  </select>
+  <select id="provinsi" onchange="isiKota()"><option value="">-- Pilih Provinsi --</option></select>
 
   <label>Kota / Kabupaten</label>
-  <select id="kota" onchange="isiKecamatan()" disabled>
-    <option value="">-- Pilih Kota/Kabupaten --</option>
-  </select>
+  <select id="kota" onchange="isiKecamatan()" disabled><option value="">-- Pilih Kota/Kabupaten --</option></select>
 
   <label>Kecamatan</label>
-  <select id="kecamatan" onchange="isiKodePos()" disabled>
-    <option value="">-- Pilih Kecamatan --</option>
-  </select>
+  <select id="kecamatan" onchange="isiKodePos()" disabled><option value="">-- Pilih Kecamatan --</option></select>
 
   <label>Kode Pos</label>
   <input type="text" id="kodepos" placeholder="Contoh: 45213" maxlength="5" inputmode="numeric">
 
   <button class="btn-save" onclick="simpanLokasi()">Simpan Lokasi</button>
-
   <div class="result" id="result"></div>
 </div>
 
 <script>
 const BASE = "https://cdn.jsdelivr.net/gh/ibnux/area-indonesia@master/data/";
-const WILAYAH_API = "https://wilayah.id/api/";
+const OVERPASS = "https://overpass-api.de/api/interpreter";
 
 const elProv = document.getElementById('provinsi');
 const elKota = document.getElementById('kota');
@@ -121,9 +77,7 @@ const elCoords = document.getElementById('coords');
 
 let map, marker;
 let latTerpilih = null, lonTerpilih = null;
-let dataProvinsi = [];
-let dataKota = [];
-let dataKecamatan = [];
+let dataProvinsi = [], dataKota = [], dataKecamatan = [];
 
 async function fetchJSON(url) {
   const res = await fetch(url);
@@ -140,9 +94,7 @@ async function initWilayah() {
       o.value = p.id; o.textContent = p.nama;
       elProv.appendChild(o);
     });
-  } catch (e) {
-    showStatus('Gagal memuat data provinsi.', 'err');
-  }
+  } catch (e) { showStatus('Gagal memuat data provinsi.', 'err'); }
 }
 
 async function isiKota() {
@@ -156,13 +108,10 @@ async function isiKota() {
   try {
     dataKota = await fetchJSON(BASE + `kota/${provId}.json`);
     dataKota.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(k => {
-      const o = document.createElement('option');
-      o.value = k.id; o.textContent = k.nama;
+      const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama;
       elKota.appendChild(o);
     });
-  } catch (e) {
-    showStatus('Gagal memuat data kota.', 'err');
-  }
+  } catch (e) { showStatus('Gagal memuat data kota.', 'err'); }
 }
 
 async function isiKecamatan() {
@@ -174,13 +123,10 @@ async function isiKecamatan() {
   try {
     dataKecamatan = await fetchJSON(BASE + `kecamatan/${kotaId}.json`);
     dataKecamatan.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.id; o.textContent = c.nama;
+      const o = document.createElement('option'); o.value = c.id; o.textContent = c.nama;
       elKec.appendChild(o);
     });
-  } catch (e) {
-    showStatus('Gagal memuat data kecamatan.', 'err');
-  }
+  } catch (e) { showStatus('Gagal memuat data kecamatan.', 'err'); }
 }
 
 function isiKodePos() {
@@ -196,18 +142,13 @@ function showStatus(msg, cls) {
 function initMap() {
   map = L.map('map').setView([-6.4, 107.5], 9);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap'
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
   }).addTo(map);
-
-  map.on('click', (e) => {
-    setMarker(e.latlng.lat, e.latlng.lng, true);
-  });
+  map.on('click', (e) => setMarker(e.latlng.lat, e.latlng.lng, true));
 }
 
 function setMarker(lat, lon, reverse) {
-  latTerpilih = lat;
-  lonTerpilih = lon;
+  latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   if (!marker) {
     marker = L.marker([lat, lon], { draggable: true }).addTo(map);
@@ -217,69 +158,95 @@ function setMarker(lat, lon, reverse) {
       elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
       if (reverse) resolveWilayah(p.lat, p.lng);
     });
-  } else {
-    marker.setLatLng([lat, lon]);
-  }
+  } else { marker.setLatLng([lat, lon]); }
   map.setView([lat, lon], 15);
   if (reverse) resolveWilayah(lat, lon);
 }
 
-// Resolusi wilayah utama: API wilayah.id (akurat, berbasis kode resmi)
+// Pencarian kecamatan via Overpass: cari admin_level=6 (kecamatan) terdekat
 async function resolveWilayah(lat, lon) {
-  showStatus('Mencari wilayah berdasarkan koordinat...', '');
+  showStatus('Mencari kecamatan terdekat via Overpass...', '');
   try {
-    const res = await fetch(`${WILAYAH_API}/reverse?lat=${lat}&lng=${lon}`);
-    if (!res.ok) throw new Error('wilayah.id gagal');
+    const q = `[out:json][timeout:25];
+      (
+        node(around:3000,${lat},${lon})["admin_level"="6"];
+        way(around:3000,${lat},${lon})["admin_level"="6"];
+        relation(around:3000,${lat},${lon})["admin_level"="6"];
+        node(around:3000,${lat},${lon})["admin_level"="5"];
+        way(around:3000,${lat},${lon})["admin_level"="5"];
+        relation(around:3000,${lat},${lon})["admin_level"="5"];
+      );
+      out tags center;`;
+    const res = await fetch(OVERPASS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(q)
+    });
     const data = await res.json();
-    // Struktur umum: { data: { provinsi: {code, name}, kota: {...}, kecamatan: {...}, desa: {...} } }
-    const d = data.data || data;
-    const provName = (d.provinsi && (d.provinsi.name || d.provinsi.nama)) || '';
-    const kotaName = (d.kota && (d.kota.name || d.kota.nama)) || '';
-    const kecName  = (d.kecamatan && (d.kecamatan.name || d.kecamatan.nama)) || '';
+    const els = (data.elements || []).filter(e => e.tags && (e.tags.name || e.tags['name:id']));
+    if (!els.length) throw new Error('tidak ada hasil');
 
-    await pilihWilayah(provName, kotaName, kecName);
-    showStatus(`Wilayah terdeteksi: ${provName}, ${kotaName}, ${kecName}`, 'ok');
-  } catch (e) {
-    // Fallback ke Nominatim + pencocokan nama
-    await fallbackNominatim(lat, lon);
-  }
-}
+    // Hitung jarak ke tiap elemen, ambil yang terdekat
+    els.sort((a,b) => {
+      const pa = a.center || { lat: a.lat, lon: a.lon };
+      const pb = b.center || { lat: b.lat, lon: b.lon };
+      return dist(lat,lon,pa.lat,pa.lon) - dist(lat,lon,pb.lat,pb.lon);
+    });
+    const best = els[0];
+    const kecName = best.tags.name || best.tags['name:id'] || '';
+    const provName = best.tags['addr:province'] || best.tags['is_in:state'] || '';
+    const kotaName = best.tags['addr:city'] || best.tags['is_in:city'] || best.tags['addr:county'] || '';
 
-async function pilihWilayah(provName, kotaName, kecName) {
-  const prov = dataProvinsi.find(p => normal(p.nama) === normal(provName) || normal(p.nama).includes(normal(provName)) || normal(provName).includes(normal(p.nama)));
-  if (prov) {
-    elProv.value = prov.id;
-    await isiKota();
-    const kota = dataKota.find(k => normal(k.nama) === normal(kotaName) || normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama)));
-    if (kota) {
-      elKota.value = kota.id;
-      await isiKecamatan();
-      const kec = dataKecamatan.find(c => normal(c.nama) === normal(kecName) || normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama)));
-      if (kec) {
-        elKec.value = kec.id;
-        isiKodePos();
+    // Cari di dataset
+    let prov = dataProvinsi.find(p => normal(p.nama) === normal(provName) || normal(p.nama).includes(normal(provName)));
+    if (!prov && provName) prov = dataProvinsi.find(p => normal(provName).includes(normal(p.nama)));
+    if (!prov) {
+      // fallback: cari kota dulu via nama kecamatan
+      const cand = await cariKecamatanGlobal(kecName);
+      if (cand) { prov = cand.prov; kotaName = cand.kota.nama; }
+    }
+    if (prov) {
+      elProv.value = prov.id;
+      await isiKota();
+      const kota = dataKota.find(k => normal(k.nama) === normal(kotaName) || normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama)));
+      if (kota) {
+        elKota.value = kota.id;
+        await isiKecamatan();
+        const kec = dataKecamatan.find(c => normal(c.nama) === normal(kecName) || normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama)));
+        if (kec) {
+          elKec.value = kec.id;
+          isiKodePos();
+          showStatus(`Wilayah terdeteksi: ${prov.nama}, ${kota.nama}, ${kec.nama}`, 'ok');
+          return;
+        }
       }
     }
+    showStatus('Kecamatan terdeteksi: ' + kecName + ' (nama tidak cocok dengan dataset)', 'err');
+  } catch (e) {
+    showStatus('Gagal mendeteksi wilayah: ' + e.message, 'err');
   }
 }
 
-async function fallbackNominatim(lat, lon) {
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
-      { headers: { 'Accept-Language': 'id' } }
-    );
-    const data = await res.json();
-    const a = data.address || {};
-    const provName = a.state || a.region || '';
-    const kotaName = a.city || a.county || a.city_district || '';
-    const kecName  = a.suburb || a.town || a.village || a.subdistrict || a.municipality || '';
-
-    await pilihWilayah(provName, kotaName, kecName);
-    showStatus(`Wilayah (fallback): ${data.display_name}`, 'ok');
-  } catch (e) {
-    showStatus('Gagal menentukan wilayah dari koordinat.', 'err');
+async function cariKecamatanGlobal(kecName) {
+  // Cari di semua kota (mahal tapi jarang terjadi)
+  const target = normal(kecName);
+  for (const prov of dataProvinsi) {
+    try {
+      const kotaList = await fetchJSON(BASE + `kota/${prov.id}.json`);
+      for (const k of kotaList) {
+        const kecList = await fetchJSON(BASE + `kecamatan/${k.id}.json`);
+        const kec = kecList.find(c => normal(c.nama) === target || normal(c.nama).includes(target));
+        if (kec) return { prov, kota: k, kec };
+      }
+    } catch (e) {}
   }
+  return null;
+}
+
+function dist(la1, lo1, la2, lo2) {
+  const R = 6371000, dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
 }
 
 function normal(s) {
@@ -290,21 +257,15 @@ function normal(s) {
 
 function deteksiGPS() {
   const btn = document.getElementById('btnGps');
-  if (!navigator.geolocation) {
-    showStatus('Browser tidak mendukung deteksi lokasi.', 'err');
-    return;
-  }
-  btn.disabled = true;
-  btn.textContent = '⏳ Mendeteksi lokasi...';
+  if (!navigator.geolocation) { showStatus('Browser tidak mendukung deteksi lokasi.', 'err'); return; }
+  btn.disabled = true; btn.textContent = '⏳ Mendeteksi lokasi...';
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude } = pos.coords;
     setMarker(latitude, longitude, true);
-    btn.disabled = false;
-    btn.textContent = '📡 Deteksi Lokasi Otomatis';
+    btn.disabled = false; btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, (err) => {
     showStatus('Izin lokasi ditolak atau tidak tersedia.', 'err');
-    btn.disabled = false;
-    btn.textContent = '📡 Deteksi Lokasi Otomatis';
+    btn.disabled = false; btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 
@@ -314,28 +275,12 @@ function simpanLokasi() {
     kota: elKota.options[elKota.selectedIndex]?.text || '',
     kecamatan: elKec.options[elKec.selectedIndex]?.text || '',
     kodepos: elPos.value.trim(),
-    latitude: latTerpilih,
-    longitude: lonTerpilih
+    latitude: latTerpilih, longitude: lonTerpilih
   };
-  if (!data.provinsi || !data.kota || !data.kecamatan || !data.kodepos) {
-    showStatus('Semua field wajib diisi.', 'err');
-    return;
-  }
-  if (!/^\d{5}$/.test(data.kodepos)) {
-    showStatus('Kode pos harus 5 digit angka.', 'err');
-    return;
-  }
-  if (data.latitude === null || data.longitude === null) {
-    showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err');
-    return;
-  }
-  elResult.innerHTML =
-    `<b>✅ Lokasi tersimpan:</b><br>
-     Provinsi: ${data.provinsi}<br>
-     Kota/Kabupaten: ${data.kota}<br>
-     Kecamatan: ${data.kecamatan}<br>
-     Kode Pos: ${data.kodepos}<br>
-     Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
+  if (!data.provinsi || !data.kota || !data.kecamatan || !data.kodepos) { showStatus('Semua field wajib diisi.', 'err'); return; }
+  if (!/^\d{5}$/.test(data.kodepos)) { showStatus('Kode pos harus 5 digit angka.', 'err'); return; }
+  if (data.latitude === null || data.longitude === null) { showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err'); return; }
+  elResult.innerHTML = `<b>✅ Lokasi tersimpan:</b><br>Provinsi: ${data.provinsi}<br>Kota/Kabupaten: ${data.kota}<br>Kecamatan: ${data.kecamatan}<br>Kode Pos: ${data.kodepos}<br>Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
   elResult.classList.add('show');
   showStatus('Data berhasil disimpan.', 'ok');
   console.log('DATA LOKASI:', data);
