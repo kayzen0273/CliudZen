@@ -37,7 +37,7 @@
   .layer-switch button.on { background: #3b82f6; color: #fff; }
   .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; display: none; }
   .focus-btn.show { display: block; }
-  .map-empty { position: absolute; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(248,250,252,.85); font-size: 13px; font-weight: 700; color: #64748b; text-align: center; padding: 20px; pointer-events: none; }
+  .map-empty { position: absolute; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(248,250,252,.75); font-size: 13px; font-weight: 700; color: #475569; text-align: center; padding: 20px; pointer-events: none; }
   .map-empty.hide { display: none; }
 </style>
 </head>
@@ -51,7 +51,7 @@
   <label>Peta Lokasi</label>
   <div class="map-wrap">
     <div id="map"></div>
-    <div class="map-empty" id="mapEmpty">Lokasi belum ditemukan.<br>Tekan "Deteksi Lokasi Otomatis" atau geser marker.</div>
+    <div class="map-empty" id="mapEmpty">Lokasi belum ditemukan.<br>Tekan "Deteksi Lokasi Otomatis".</div>
     <div class="coords" id="coords"></div>
     <div class="layer-switch">
       <button id="btnOSM" class="on" onclick="gantiLayer('osm')">OSM</button>
@@ -60,7 +60,7 @@
     </div>
     <button class="focus-btn" id="btnFocus" onclick="fokusMarker()">🎯 Fokus</button>
   </div>
-  <p class="map-hint">Lokasi akan muncul setelah ditemukan</p>
+  <p class="map-hint">Peta akan zoom ke lokasi setelah ditemukan</p>
 
   <label>Provinsi</label>
   <select id="provinsi" onchange="isiKota()"><option value="">-- Pilih Provinsi --</option></select>
@@ -256,7 +256,8 @@ function isiKodePos() {
 
 // ===== PETA =====
 function initMap() {
-  map = L.map('map', { center: [-6.4, 107.5], zoom: 5, maxZoom: 19 });
+  // Tampilan awal: peta Indonesia penuh, zoom 5 (tampilan biasa)
+  map = L.map('map', { center: [-2.5, 118.0], zoom: 5, maxZoom: 19 });
   layerOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap'
   });
@@ -267,7 +268,6 @@ function initMap() {
     maxZoom: 19, attribution: '&copy; Esri'
   });
   layerOSM.addTo(map);
-  // Tidak ada marker awal. Map-empty overlay menutupi sampai lokasi ditemukan.
 }
 
 function gantiLayer(mode) {
@@ -278,13 +278,14 @@ function gantiLayer(mode) {
   else { layerOSM.addTo(map); document.getElementById('btnOSM').classList.add('on'); }
 }
 
-// ===== SET MARKER =====
-function setMarker(lat, lon, resolve) {
+// ===== SET MARKER: fokus/zoom ke titik saat lokasi ditemukan =====
+function setMarker(lat, lon, resolve, zoomIn) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   elCoords.classList.add('show');
   elMapEmpty.classList.add('hide');
   elBtnFocus.classList.add('show');
+
   if (!marker) {
     marker = L.marker([lat, lon], { draggable: true }).addTo(map).bindPopup('Lokasi saat ini');
     marker.on('dragend', (e) => {
@@ -296,6 +297,12 @@ function setMarker(lat, lon, resolve) {
   } else {
     marker.setLatLng([lat, lon]);
   }
+
+  // Zoom ke titik hanya saat lokasi pertama kali ditemukan / GPS
+  if (zoomIn) {
+    map.setView([lat, lon], 16);
+  }
+
   if (resolve) deteksiWilayahTerdekat(lat, lon);
 }
 
@@ -339,7 +346,7 @@ function deteksiGPS() {
   btn.disabled = true; btn.textContent = '⏳ Mendeteksi lokasi...';
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude } = pos.coords;
-    setMarker(latitude, longitude, true);
+    setMarker(latitude, longitude, true, true);
     btn.disabled = false; btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, (err) => {
     showStatus('Izin lokasi ditolak atau tidak tersedia.', 'err');
