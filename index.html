@@ -6,7 +6,6 @@
 <title>Form Lokasi</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/@turf/turf@7.0.0/turf.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #eef2f6; color: #1e293b; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 16px; }
@@ -72,7 +71,124 @@
 </div>
 
 <script>
-const BASE = "https://cdn.jsdelivr.net/gh/ibnux/area-indonesia@master/data/";
+// ===== DATA WILAYAH DIBUNDEL (tidak ada fetch) =====
+// Struktur: { provinsi: { kota: { kecamatan: { kodepos, lat, lon } } } }
+const WILAYAH = {
+  "Jawa Barat": {
+    "Kabupaten Indramayu": {
+      "Haurgeulis":   { kodepos: "45264", lat: -6.4667, lon: 107.9333 },
+      "Gantar":       { kodepos: "45264", lat: -6.4333, lon: 107.9833 },
+      "Kroya":        { kodepos: "45253", lat: -6.4833, lon: 108.0500 },
+      "Anjatan":      { kodepos: "45256", lat: -6.3500, lon: 107.9333 },
+      "Sukra":        { kodepos: "45257", lat: -6.3167, lon: 108.0333 },
+      "Sindang":      { kodepos: "45281", lat: -6.4000, lon: 108.1000 },
+      "Indramayu":    { kodepos: "45212", lat: -6.3333, lon: 108.3167 },
+      "Balongan":     { kodepos: "45219", lat: -6.3667, lon: 108.3667 },
+      "Juntinyuat":   { kodepos: "45282", lat: -6.4167, lon: 108.4000 },
+      "Jatibarang":   { kodepos: "45273", lat: -6.4667, lon: 108.3000 },
+      "Kertasemaya":  { kodepos: "45274", lat: -6.5000, lon: 108.3500 },
+      "Widasari":     { kodepos: "45271", lat: -6.4833, lon: 108.2833 },
+      "Bongas":       { kodepos: "45272", lat: -6.3833, lon: 108.2833 },
+      "Cikedung":     { kodepos: "45262", lat: -6.4333, lon: 108.2333 },
+      "Lelea":        { kodepos: "45261", lat: -6.4500, lon: 108.2500 },
+      "Bangodua":     { kodepos: "45272", lat: -6.4667, lon: 108.2000 },
+      "Tukdana":      { kodepos: "45272", lat: -6.4500, lon: 108.1833 },
+      "Gabuswetan":   { kodepos: "45283", lat: -6.4000, lon: 108.1333 },
+      "Kandanghaur":  { kodepos: "45254", lat: -6.3667, lon: 108.0833 },
+      "Losarang":     { kodepos: "45253", lat: -6.3833, lon: 108.1667 },
+      "Sukagumiwang": { kodepos: "45274", lat: -6.4500, lon: 108.3167 },
+      "Kedokan Bunder": { kodepos: "45283", lat: -6.3833, lon: 108.3167 },
+      "Sliyeg":       { kodepos: "45281", lat: -6.4333, lon: 108.3667 },
+      "Arahan":       { kodepos: "45266", lat: -6.3333, lon: 108.2333 },
+      "Cantigi":      { kodepos: "45259", lat: -6.3000, lon: 108.3000 },
+      "Pasekan":      { kodepos: "45219", lat: -6.3000, lon: 108.3667 },
+      "Lohbener":     { kodepos: "45252", lat: -6.3833, lon: 108.2333 }
+    },
+    "Kota Bandung": {
+      "Coblong":  { kodepos: "40132", lat: -6.8833, lon: 107.6167 },
+      "Sukajadi": { kodepos: "40162", lat: -6.8833, lon: 107.5833 },
+      "Cicendo":  { kodepos: "40171", lat: -6.9167, lon: 107.5833 },
+      "Andir":    { kodepos: "40181", lat: -6.9167, lon: 107.5667 },
+      "Bandung Wetan": { kodepos: "40116", lat: -6.9000, lon: 107.6167 },
+      "Cibeunying Kaler": { kodepos: "40122", lat: -6.8833, lon: 107.6333 },
+      "Kiaracondong": { kodepos: "40283", lat: -6.9167, lon: 107.6500 },
+      "Antapani": { kodepos: "40291", lat: -6.9167, lon: 107.6667 }
+    },
+    "Kabupaten Bandung": {
+      "Soreang":  { kodepos: "40911", lat: -7.0167, lon: 107.5167 },
+      "Banjaran": { kodepos: "40377", lat: -7.0500, lon: 107.5833 },
+      "Cileunyi": { kodepos: "40622", lat: -6.9333, lon: 107.7000 },
+      "Baleendah": { kodepos: "40375", lat: -7.0000, lon: 107.6000 },
+      "Majalaya": { kodepos: "40382", lat: -7.0500, lon: 107.7500 }
+    }
+  },
+  "DKI Jakarta": {
+    "Jakarta Selatan": {
+      "Kebayoran Baru": { kodepos: "12110", lat: -6.2333, lon: 106.8000 },
+      "Tebet":          { kodepos: "12810", lat: -6.2333, lon: 106.8500 },
+      "Mampang Prapatan": { kodepos: "12790", lat: -6.2500, lon: 106.8167 },
+      "Pancoran":       { kodepos: "12780", lat: -6.2500, lon: 106.8333 },
+      "Setiabudi":      { kodepos: "12910", lat: -6.2167, lon: 106.8333 },
+      "Cilandak":       { kodepos: "12410", lat: -6.2833, lon: 106.8000 },
+      "Jagakarsa":      { kodepos: "12620", lat: -6.3167, lon: 106.8167 }
+    },
+    "Jakarta Pusat": {
+      "Menteng":     { kodepos: "10310", lat: -6.2000, lon: 106.8333 },
+      "Gambir":      { kodepos: "10110", lat: -6.1667, lon: 106.8333 },
+      "Tanah Abang": { kodepos: "10210", lat: -6.2000, lon: 106.8000 },
+      "Senen":       { kodepos: "10410", lat: -6.1833, lon: 106.8500 },
+      "Cempaka Putih": { kodepos: "10510", lat: -6.1833, lon: 106.8667 },
+      "Sawah Besar": { kodepos: "10710", lat: -6.1667, lon: 106.8167 }
+    },
+    "Jakarta Barat": {
+      "Grogol Petamburan": { kodepos: "11450", lat: -6.1667, lon: 106.7833 },
+      "Kebon Jeruk":       { kodepos: "11530", lat: -6.1833, lon: 106.7500 },
+      "Palmerah":          { kodepos: "11480", lat: -6.2000, lon: 106.7833 },
+      "Tambora":           { kodepos: "11210", lat: -6.1500, lon: 106.8000 },
+      "Cengkareng":        { kodepos: "11710", lat: -6.1500, lon: 106.7333 }
+    }
+  },
+  "Jawa Tengah": {
+    "Kota Semarang": {
+      "Semarang Tengah": { kodepos: "50131", lat: -6.9667, lon: 110.4167 },
+      "Banyumanik":      { kodepos: "50263", lat: -7.0500, lon: 110.4167 },
+      "Tembalang":       { kodepos: "50271", lat: -7.0500, lon: 110.4500 },
+      "Pedurungan":      { kodepos: "50192", lat: -7.0000, lon: 110.4667 },
+      "Ngaliyan":        { kodepos: "50181", lat: -7.0000, lon: 110.3333 }
+    },
+    "Kabupaten Cilacap": {
+      "Cilacap Selatan": { kodepos: "53211", lat: -7.7333, lon: 109.0167 },
+      "Kroya":           { kodepos: "53282", lat: -7.6167, lon: 109.0667 },
+      "Majenang":        { kodepos: "53257", lat: -7.3000, lon: 108.7500 },
+      "Sidareja":        { kodepos: "53261", lat: -7.5000, lon: 108.8167 }
+    }
+  },
+  "Jawa Timur": {
+    "Kota Surabaya": {
+      "Gubeng":    { kodepos: "60281", lat: -7.2667, lon: 112.7500 },
+      "Rungkut":   { kodepos: "60293", lat: -7.3167, lon: 112.7833 },
+      "Tegalsari": { kodepos: "60261", lat: -7.2667, lon: 112.7333 },
+      "Sawahan":   { kodepos: "60251", lat: -7.2667, lon: 112.7167 },
+      "Sukolilo":  { kodepos: "60111", lat: -7.2833, lon: 112.8000 }
+    },
+    "Kota Malang": {
+      "Klojen":    { kodepos: "65111", lat: -7.9667, lon: 112.6333 },
+      "Lowokwaru": { kodepos: "65141", lat: -7.9333, lon: 112.6167 },
+      "Blimbing":  { kodepos: "65121", lat: -7.9333, lon: 112.6500 }
+    }
+  },
+  "Bali": {
+    "Kota Denpasar": {
+      "Denpasar Selatan": { kodepos: "80221", lat: -8.7000, lon: 115.2167 },
+      "Denpasar Barat":   { kodepos: "80112", lat: -8.6500, lon: 115.2000 },
+      "Denpasar Timur":   { kodepos: "80231", lat: -8.6500, lon: 115.2333 }
+    },
+    "Kabupaten Badung": {
+      "Kuta":   { kodepos: "80361", lat: -8.7167, lon: 115.1667 },
+      "Mengwi": { kodepos: "80351", lat: -8.5500, lon: 115.1667 }
+    }
+  }
+};
 
 const elProv = document.getElementById('provinsi');
 const elKota = document.getElementById('kota');
@@ -84,72 +200,58 @@ const elCoords = document.getElementById('coords');
 
 let map, marker, layerJalan, layerSatelit;
 let latTerpilih = null, lonTerpilih = null;
-let dataProvinsi = [], dataKota = [], dataKecamatan = [];
-
-async function fetchJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
-}
-
-async function initWilayah() {
-  try {
-    dataProvinsi = await fetchJSON(BASE + "provinsi.json");
-    elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
-    dataProvinsi.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(p => {
-      const o = document.createElement('option'); o.value = p.id; o.textContent = p.nama;
-      elProv.appendChild(o);
-    });
-  } catch (e) { showStatus('Gagal memuat data provinsi.', 'err'); }
-}
-
-async function isiKota() {
-  const provId = elProv.value;
-  elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
-  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = ''; elKec.disabled = true;
-  if (!provId) { elKota.disabled = true; return; }
-  elKota.disabled = false;
-  try {
-    dataKota = await fetchJSON(BASE + `kota/${provId}.json`);
-    dataKota.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(k => {
-      const o = document.createElement('option'); o.value = k.id; o.textContent = k.nama;
-      elKota.appendChild(o);
-    });
-  } catch (e) { showStatus('Gagal memuat data kota.', 'err'); }
-}
-
-async function isiKecamatan() {
-  const kotaId = elKota.value;
-  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = '';
-  if (!kotaId) { elKec.disabled = true; return; }
-  elKec.disabled = false;
-  try {
-    dataKecamatan = await fetchJSON(BASE + `kecamatan/${kotaId}.json`);
-    dataKecamatan.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(c => {
-      const o = document.createElement('option'); o.value = c.id; o.textContent = c.nama;
-      elKec.appendChild(o);
-    });
-  } catch (e) { showStatus('Gagal memuat data kecamatan.', 'err'); }
-}
-
-function isiKodePos() {
-  const kec = dataKecamatan.find(c => c.id === elKec.value);
-  elPos.value = kec && kec.kodepos ? kec.kodepos : '';
-}
 
 function showStatus(msg, cls) {
   elStatus.textContent = msg;
   elStatus.className = 'status show ' + (cls || '');
 }
 
-// === PETA: CARTO Voyager + Esri Imagery (bukan OSM) ===
+// ===== ISI DROPDOWN DARI OBJEK DIBUNDEL =====
+function isiProvinsi() {
+  elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
+  Object.keys(WILAYAH).sort().forEach(p => {
+    const o = document.createElement('option'); o.value = p; o.textContent = p;
+    elProv.appendChild(o);
+  });
+}
+
+function isiKota() {
+  const p = elProv.value;
+  elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
+  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
+  elPos.value = '';
+  elKec.disabled = true;
+  if (!p) { elKota.disabled = true; return; }
+  elKota.disabled = false;
+  Object.keys(WILAYAH[p]).sort().forEach(k => {
+    const o = document.createElement('option'); o.value = k; o.textContent = k;
+    elKota.appendChild(o);
+  });
+}
+
+function isiKecamatan() {
+  const p = elProv.value, k = elKota.value;
+  elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
+  elPos.value = '';
+  if (!p || !k) { elKec.disabled = true; return; }
+  elKec.disabled = false;
+  Object.keys(WILAYAH[p][k]).sort().forEach(c => {
+    const o = document.createElement('option'); o.value = c; o.textContent = c;
+    elKec.appendChild(o);
+  });
+}
+
+function isiKodePos() {
+  const p = elProv.value, k = elKota.value, c = elKec.value;
+  const d = (p && k && c) ? WILAYAH[p][k][c] : null;
+  elPos.value = d ? d.kodepos : '';
+}
+
+// ===== PETA: CARTO Voyager + Esri Satelit =====
 function initMap() {
   map = L.map('map', { center: [-6.4, 107.5], zoom: 9 });
   layerJalan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20, subdomains: 'abcd',
-    attribution: '&copy; CARTO'
+    maxZoom: 20, subdomains: 'abcd', attribution: '&copy; CARTO'
   });
   layerSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 20, attribution: '&copy; Esri'
@@ -160,19 +262,17 @@ function initMap() {
 
 function gantiLayer(mode) {
   if (mode === 'satelit') {
-    map.removeLayer(layerJalan);
-    layerSatelit.addTo(map);
+    map.removeLayer(layerJalan); layerSatelit.addTo(map);
     document.getElementById('btnSatelit').classList.add('on');
     document.getElementById('btnJalan').classList.remove('on');
   } else {
-    map.removeLayer(layerSatelit);
-    layerJalan.addTo(map);
+    map.removeLayer(layerSatelit); layerJalan.addTo(map);
     document.getElementById('btnJalan').classList.add('on');
     document.getElementById('btnSatelit').classList.remove('on');
   }
 }
 
-function setMarker(lat, lon, reverse) {
+function setMarker(lat, lon, resolve) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   if (!marker) {
@@ -181,67 +281,47 @@ function setMarker(lat, lon, reverse) {
       const p = e.target.getLatLng();
       latTerpilih = p.lat; lonTerpilih = p.lng;
       elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
-      if (reverse) resolveWilayah(p.lat, p.lng);
+      if (resolve) deteksiWilayahTerdekat(p.lat, p.lng);
     });
   } else { marker.setLatLng([lat, lon]); }
   map.setView([lat, lon], 15);
-  if (reverse) resolveWilayah(lat, lon);
+  if (resolve) deteksiWilayahTerdekat(lat, lon);
 }
 
-// === RESOLUSI WILAYAH: GADM v4.1 GeoJSON + point-in-polygon (Turf.js) ===
-let gadmCache = null;
+// ===== PENCARIAN KECAMATAN TERDEKAT (Haversine, tanpa jaringan) =====
+function dist(la1, lo1, la2, lo2) {
+  const R = 6371000, dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
 
-async function resolveWilayah(lat, lon) {
-  showStatus('Mencari wilayah berdasarkan batas administrasi...', '');
-  try {
-    // Muat batas kabupaten/kota Indonesia dari GADM v4.1 (GeoJSON resmi, bukan OSM)
-    if (!gadmCache) {
-      const res = await fetch('https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_IDN_2.json');
-      if (!res.ok) throw new Error('GADM gagal');
-      gadmCache = await res.json();
+function deteksiWilayahTerdekat(lat, lon) {
+  let best = null, bestDist = Infinity;
+  let bestProv = '', bestKota = '', bestKec = '';
+  for (const prov of Object.keys(WILAYAH)) {
+    for (const kota of Object.keys(WILAYAH[prov])) {
+      for (const kec of Object.keys(WILAYAH[prov][kota])) {
+        const d = WILAYAH[prov][kota][kec];
+        if (typeof d.lat !== 'number') continue;
+        const jarak = dist(lat, lon, d.lat, d.lon);
+        if (jarak < bestDist) {
+          bestDist = jarak; best = d;
+          bestProv = prov; bestKota = kota; bestKec = kec;
+        }
+      }
     }
-    const pt = turf.point([lon, lat]);
-    let found = null;
-    for (const f of gadmCache.features) {
-      try {
-        if (turf.booleanPointInPolygon(pt, f)) { found = f; break; }
-      } catch (e) {}
-    }
-    if (!found) throw new Error('titik di luar batas Indonesia');
-    const p = found.properties;
-    // GADM: NAME_1 = provinsi, NAME_2 = kabupaten/kota, NAME_3 = kecamatan (jika ada)
-    const provName = p.NAME_1 || '';
-    const kotaName = p.NAME_2 || '';
-    const kecName  = p.NAME_3 || '';
-
-    await pilihWilayah(provName, kotaName, kecName);
-    showStatus(`Wilayah: ${provName} / ${kotaName} / ${kecName}`, 'ok');
-  } catch (e) {
-    showStatus('Gagal: ' + e.message, 'err');
   }
-}
-
-async function pilihWilayah(provName, kotaName, kecName) {
-  const prov = dataProvinsi.find(p => normal(p.nama) === normal(provName) || normal(p.nama).includes(normal(provName)) || normal(provName).includes(normal(p.nama)));
-  if (!prov) return;
-  elProv.value = prov.id;
-  await isiKota();
-  const kota = dataKota.find(k => normal(k.nama) === normal(kotaName) || normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama)));
-  if (!kota) return;
-  elKota.value = kota.id;
-  await isiKecamatan();
-  if (!kecName) return;
-  const kec = dataKecamatan.find(c => normal(c.nama) === normal(kecName) || normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama)));
-  if (kec) {
-    elKec.value = kec.id;
-    isiKodePos();
+  if (!best) {
+    showStatus('Tidak ada kecamatan dalam data yang cocok.', 'err');
+    return;
   }
-}
-
-function normal(s) {
-  return String(s || '').toLowerCase()
-    .replace(/^(kabupaten|kab\.|kota|kecamatan|kec\.)\s*/,'')
-    .replace(/[^a-z0-9]/g,'');
+  elProv.value = bestProv;
+  isiKota();
+  elKota.value = bestKota;
+  isiKecamatan();
+  elKec.value = bestKec;
+  isiKodePos();
+  showStatus(`Wilayah terdeteksi: ${bestProv} / ${bestKota} / ${bestKec} (jarak ${Math.round(bestDist)} m)`, 'ok');
 }
 
 function deteksiGPS() {
@@ -260,9 +340,9 @@ function deteksiGPS() {
 
 function simpanLokasi() {
   const data = {
-    provinsi: elProv.options[elProv.selectedIndex]?.text || '',
-    kota: elKota.options[elKota.selectedIndex]?.text || '',
-    kecamatan: elKec.options[elKec.selectedIndex]?.text || '',
+    provinsi: elProv.value,
+    kota: elKota.value,
+    kecamatan: elKec.value,
     kodepos: elPos.value.trim(),
     latitude: latTerpilih, longitude: lonTerpilih
   };
@@ -275,7 +355,7 @@ function simpanLokasi() {
   console.log('DATA LOKASI:', data);
 }
 
-initWilayah();
+isiProvinsi();
 initMap();
 </script>
 </body>
