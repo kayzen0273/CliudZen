@@ -37,8 +37,6 @@
   .layer-switch button.on { background: #3b82f6; color: #fff; }
   .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; display: none; }
   .focus-btn.show { display: block; }
-  .map-empty { position: absolute; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(248,250,252,.75); font-size: 13px; font-weight: 700; color: #475569; text-align: center; padding: 20px; pointer-events: none; }
-  .map-empty.hide { display: none; }
 </style>
 </head>
 <body>
@@ -51,7 +49,6 @@
   <label>Peta Lokasi</label>
   <div class="map-wrap">
     <div id="map"></div>
-    <div class="map-empty" id="mapEmpty">Lokasi belum ditemukan.<br>Tekan "Deteksi Lokasi Otomatis".</div>
     <div class="coords" id="coords"></div>
     <div class="layer-switch">
       <button id="btnOSM" class="on" onclick="gantiLayer('osm')">OSM</button>
@@ -203,7 +200,6 @@ const elPos  = document.getElementById('kodepos');
 const elStatus = document.getElementById('status');
 const elResult = document.getElementById('result');
 const elCoords = document.getElementById('coords');
-const elMapEmpty = document.getElementById('mapEmpty');
 const elBtnFocus = document.getElementById('btnFocus');
 
 let map, marker;
@@ -256,7 +252,7 @@ function isiKodePos() {
 
 // ===== PETA =====
 function initMap() {
-  // Tampilan awal: peta Indonesia penuh, zoom 5 (tampilan biasa)
+  // Tampilan awal: peta Indonesia biasa tanpa teks overlay
   map = L.map('map', { center: [-2.5, 118.0], zoom: 5, maxZoom: 19 });
   layerOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap'
@@ -278,12 +274,11 @@ function gantiLayer(mode) {
   else { layerOSM.addTo(map); document.getElementById('btnOSM').classList.add('on'); }
 }
 
-// ===== SET MARKER: fokus/zoom ke titik saat lokasi ditemukan =====
+// ===== SET MARKER =====
 function setMarker(lat, lon, resolve, zoomIn) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   elCoords.classList.add('show');
-  elMapEmpty.classList.add('hide');
   elBtnFocus.classList.add('show');
 
   if (!marker) {
@@ -298,7 +293,6 @@ function setMarker(lat, lon, resolve, zoomIn) {
     marker.setLatLng([lat, lon]);
   }
 
-  // Zoom ke titik hanya saat lokasi pertama kali ditemukan / GPS
   if (zoomIn) {
     map.setView([lat, lon], 16);
   }
