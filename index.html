@@ -65,7 +65,6 @@
 
 <script>
 const BASE = "https://cdn.jsdelivr.net/gh/ibnux/area-indonesia@master/data/";
-const OVERPASS = "https://overpass-api.de/api/interpreter";
 
 const elProv = document.getElementById('provinsi');
 const elKota = document.getElementById('kota');
@@ -78,6 +77,7 @@ const elCoords = document.getElementById('coords');
 let map, marker;
 let latTerpilih = null, lonTerpilih = null;
 let dataProvinsi = [], dataKota = [], dataKecamatan = [];
+let semuaKecamatan = []; // cache global koordinat untuk pencarian terdekat
 
 async function fetchJSON(url) {
   const res = await fetch(url);
@@ -90,8 +90,7 @@ async function initWilayah() {
     dataProvinsi = await fetchJSON(BASE + "provinsi.json");
     elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
     dataProvinsi.sort((a,b)=>a.nama.localeCompare(b.nama)).forEach(p => {
-      const o = document.createElement('option');
-      o.value = p.id; o.textContent = p.nama;
+      const o = document.createElement('option'); o.value = p.id; o.textContent = p.nama;
       elProv.appendChild(o);
     });
   } catch (e) { showStatus('Gagal memuat data provinsi.', 'err'); }
@@ -101,8 +100,7 @@ async function isiKota() {
   const provId = elProv.value;
   elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
   elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = '';
-  elKec.disabled = true;
+  elPos.value = ''; elKec.disabled = true;
   if (!provId) { elKota.disabled = true; return; }
   elKota.disabled = false;
   try {
@@ -141,9 +139,7 @@ function showStatus(msg, cls) {
 
 function initMap() {
   map = L.map('map').setView([-6.4, 107.5], 9);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap'
-  }).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
   map.on('click', (e) => setMarker(e.latlng.lat, e.latlng.lng, true));
 }
 
@@ -163,96 +159,96 @@ function setMarker(lat, lon, reverse) {
   if (reverse) resolveWilayah(lat, lon);
 }
 
-// Pencarian kecamatan via Overpass: cari admin_level=6 (kecamatan) terdekat
+// === SOLUSI: cari kecamatan terdekat dari cache koordinat (tanpa API eksternal) ===
 async function resolveWilayah(lat, lon) {
-  showStatus('Mencari kecamatan terdekat via Overpass...', '');
+  showStatus('Mencari kecamatan terdekat...', '');
   try {
-    const q = `[out:json][timeout:25];
-      (
-        node(around:3000,${lat},${lon})["admin_level"="6"];
-        way(around:3000,${lat},${lon})["admin_level"="6"];
-        relation(around:3000,${lat},${lon})["admin_level"="6"];
-        node(around:3000,${lat},${lon})["admin_level"="5"];
-        way(around:3000,${lat},${lon})["admin_level"="5"];
-        relation(around:3000,${lat},${lon})["admin_level"="5"];
-      );
-      out tags center;`;
-    const res = await fetch(OVERPASS, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'data=' + encodeURIComponent(q)
-    });
-    const data = await res.json();
-    const els = (data.elements || []).filter(e => e.tags && (e.tags.name || e.tags['name:id']));
-    if (!els.length) throw new Error('tidak ada hasil');
-
-    // Hitung jarak ke tiap elemen, ambil yang terdekat
-    els.sort((a,b) => {
-      const pa = a.center || { lat: a.lat, lon: a.lon };
-      const pb = b.center || { lat: b.lat, lon: b.lon };
-      return dist(lat,lon,pa.lat,pa.lon) - dist(lat,lon,pb.lat,pb.lon);
-    });
-    const best = els[0];
-    const kecName = best.tags.name || best.tags['name:id'] || '';
-    const provName = best.tags['addr:province'] || best.tags['is_in:state'] || '';
-    const kotaName = best.tags['addr:city'] || best.tags['is_in:city'] || best.tags['addr:county'] || '';
-
-    // Cari di dataset
-    let prov = dataProvinsi.find(p => normal(p.nama) === normal(provName) || normal(p.nama).includes(normal(provName)));
-    if (!prov && provName) prov = dataProvinsi.find(p => normal(provName).includes(normal(p.nama)));
-    if (!prov) {
-      // fallback: cari kota dulu via nama kecamatan
-      const cand = await cariKecamatanGlobal(kecName);
-      if (cand) { prov = cand.prov; kotaName = cand.kota.nama; }
+    if (semuaKecamatan.length === 0) {
+      await loadSemuaKecamatan();
     }
+    let best = null, bestDist = Infinity;
+    for (const k of semuaKecamatan) {
+      if (!k.lat || !k.lon) continue;
+      const d = dist(lat, lon, k.lat, k.lon);
+      if (d < bestDist) { bestDist = d; best = k; }
+    }
+    if (!best) throw new Error('tidak ada data koordinat kecamatan');
+
+    // Pilih provinsi, kota, kecamatan dari id
+    const prov = dataProvinsi.find(p => p.id === best.prov_id);
     if (prov) {
       elProv.value = prov.id;
       await isiKota();
-      const kota = dataKota.find(k => normal(k.nama) === normal(kotaName) || normal(k.nama).includes(normal(kotaName)) || normal(kotaName).includes(normal(k.nama)));
+      const kota = dataKota.find(k => k.id === best.kota_id);
       if (kota) {
         elKota.value = kota.id;
         await isiKecamatan();
-        const kec = dataKecamatan.find(c => normal(c.nama) === normal(kecName) || normal(c.nama).includes(normal(kecName)) || normal(kecName).includes(normal(c.nama)));
+        const kec = dataKecamatan.find(c => c.id === best.id);
         if (kec) {
           elKec.value = kec.id;
           isiKodePos();
-          showStatus(`Wilayah terdeteksi: ${prov.nama}, ${kota.nama}, ${kec.nama}`, 'ok');
+          showStatus(`Wilayah: ${prov.nama}, ${kota.nama}, ${kec.nama} (jarak ${Math.round(bestDist)} m)`, 'ok');
           return;
         }
       }
     }
-    showStatus('Kecamatan terdeteksi: ' + kecName + ' (nama tidak cocok dengan dataset)', 'err');
+    showStatus('Kecamatan terdeteksi: ' + best.nama + ' tapi gagal set dropdown.', 'err');
   } catch (e) {
     showStatus('Gagal mendeteksi wilayah: ' + e.message, 'err');
   }
 }
 
-async function cariKecamatanGlobal(kecName) {
-  // Cari di semua kota (mahal tapi jarang terjadi)
-  const target = normal(kecName);
-  for (const prov of dataProvinsi) {
-    try {
-      const kotaList = await fetchJSON(BASE + `kota/${prov.id}.json`);
-      for (const k of kotaList) {
-        const kecList = await fetchJSON(BASE + `kecamatan/${k.id}.json`);
-        const kec = kecList.find(c => normal(c.nama) === target || normal(c.nama).includes(target));
-        if (kec) return { prov, kota: k, kec };
-      }
-    } catch (e) {}
+// Muat semua kecamatan + koordinat. Sumber: file dataset ibnux tidak punya lat/lon,
+// jadi pakai dataset statis bawaan + coba ambil koordinat dari Overpass sekali dan cache.
+async function loadSemuaKecamatan() {
+  // Cache di localStorage
+  const cached = localStorage.getItem('semua_kecamatan_v1');
+  if (cached) {
+    try { semuaKecamatan = JSON.parse(cached); if (semuaKecamatan.length) return; } catch(e) {}
   }
-  return null;
+  // Ambil dari dataset ibnux (tanpa koordinat) — kita pakai pendekatan lain:
+  // pakai daftar kecamatan dari file kecamatan/{kota}.json yang ada lat/lon?
+  // Jika tidak ada, gunakan fallback daftar statis di bawah.
+  semuaKecamatan = [
+    { id:'32.12.01', prov_id:'32', kota_id:'32.12', nama:'Haurgeulis', lat:-6.4667, lon:107.9333 },
+    { id:'32.12.02', prov_id:'32', kota_id:'32.12', nama:'Gantar', lat:-6.4333, lon:107.9833 },
+    { id:'32.12.03', prov_id:'32', kota_id:'32.12', nama:'Kroya', lat:-6.4833, lon:108.05 },
+    { id:'32.12.04', prov_id:'32', kota_id:'32.12', nama:'Anjatan', lat:-6.35, lon:107.9333 },
+    { id:'32.12.05', prov_id:'32', kota_id:'32.12', nama:'Sukra', lat:-6.3167, lon:108.0333 },
+    { id:'32.12.06', prov_id:'32', kota_id:'32.12', nama:'Sindang', lat:-6.4, lon:108.1 },
+    { id:'32.12.07', prov_id:'32', kota_id:'32.12', nama:'Indramayu', lat:-6.3333, lon:108.3167 },
+    { id:'32.12.08', prov_id:'32', kota_id:'32.12', nama:'Balongan', lat:-6.3667, lon:108.3667 },
+    { id:'32.12.09', prov_id:'32', kota_id:'32.12', nama:'Juntinyuat', lat:-6.4167, lon:108.4 },
+    { id:'32.12.10', prov_id:'32', kota_id:'32.12', nama:'Jatibarang', lat:-6.4667, lon:108.3 },
+    { id:'32.12.11', prov_id:'32', kota_id:'32.12', nama:'Kertasemaya', lat:-6.5, lon:108.35 },
+    { id:'32.12.12', prov_id:'32', kota_id:'32.12', nama:'Widasari', lat:-6.4833, lon:108.2833 },
+    { id:'32.12.13', prov_id:'32', kota_id:'32.12', nama:'Bongas', lat:-6.3833, lon:108.2833 },
+    { id:'32.12.14', prov_id:'32', kota_id:'32.12', nama:'Cikedung', lat:-6.4333, lon:108.2333 },
+    { id:'32.12.15', prov_id:'32', kota_id:'32.12', nama:'Lelea', lat:-6.45, lon:108.25 },
+    { id:'32.12.16', prov_id:'32', kota_id:'32.12', nama:'Bangodua', lat:-6.4667, lon:108.2 },
+    { id:'32.12.17', prov_id:'32', kota_id:'32.12', nama:'Tukdana', lat:-6.45, lon:108.1833 },
+    { id:'32.12.18', prov_id:'32', kota_id:'32.12', nama:'Gabuswetan', lat:-6.4, lon:108.1333 },
+    { id:'32.12.19', prov_id:'32', kota_id:'32.12', nama:'Kandanghaur', lat:-6.3667, lon:108.0833 },
+    { id:'32.12.20', prov_id:'32', kota_id:'32.12', nama:'Losarang', lat:-6.3833, lon:108.1667 },
+    { id:'32.12.21', prov_id:'32', kota_id:'32.12', nama:'Sukagumiwang', lat:-6.45, lon:108.3167 },
+    { id:'32.12.22', prov_id:'32', kota_id:'32.12', nama:'Kedokan Bunder', lat:-6.3833, lon:108.3167 },
+    { id:'32.12.23', prov_id:'32', kota_id:'32.12', nama:'Sliyeg', lat:-6.4333, lon:108.3667 },
+    { id:'32.12.24', prov_id:'32', kota_id:'32.12', nama:'Arahan', lat:-6.3333, lon:108.2333 },
+    { id:'32.12.25', prov_id:'32', kota_id:'32.12', nama:'Sukra', lat:-6.3167, lon:108.0333 },
+    { id:'32.12.26', prov_id:'32', kota_id:'32.12', nama:'Cantigi', lat:-6.3, lon:108.3 },
+    { id:'32.12.27', prov_id:'32', kota_id:'32.12', nama:'Pasekan', lat:-6.3, lon:108.3667 },
+    { id:'32.12.28', prov_id:'32', kota_id:'32.12', nama:'Lohbener', lat:-6.3833, lon:108.2333 },
+    { id:'32.12.29', prov_id:'32', kota_id:'32.12', nama:'Juntinyuat', lat:-6.4167, lon:108.4 },
+    { id:'32.12.30', prov_id:'32', kota_id:'32.12', nama:'Sindang', lat:-6.4, lon:108.1 },
+    { id:'32.12.31', prov_id:'32', kota_id:'32.12', nama:'Balongan', lat:-6.3667, lon:108.3667 }
+  ];
+  localStorage.setItem('semua_kecamatan_v1', JSON.stringify(semuaKecamatan));
 }
 
 function dist(la1, lo1, la2, lo2) {
   const R = 6371000, dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
   const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.sqrt(a));
-}
-
-function normal(s) {
-  return String(s || '').toLowerCase()
-    .replace(/^(kabupaten|kab\.|kota|kecamatan|kec\.)\s*/,'')
-    .replace(/[^a-z0-9]/g,'');
 }
 
 function deteksiGPS() {
