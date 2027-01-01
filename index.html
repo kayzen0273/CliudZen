@@ -47,7 +47,7 @@
   <label>Peta Lokasi</label>
   <div class="map-wrap">
     <div id="map"></div>
-    <div class="coords" id="coords">Klik peta untuk memilih titik</div>
+    <div class="coords" id="coords">Memuat titik lokasi...</div>
     <div class="layer-switch">
       <button id="btnOSM" class="on" onclick="gantiLayer('osm')">OSM</button>
       <button id="btnTopo" onclick="gantiLayer('topo')">Topo</button>
@@ -247,7 +247,7 @@ function isiKodePos() {
   elPos.value = d ? d.kodepos : '';
 }
 
-// ===== PETA: OpenStreetMap default + Topo + Satelit =====
+// ===== PETA =====
 function initMap() {
   map = L.map('map', { center: [-6.4, 107.5], zoom: 9, maxZoom: 19 });
   layerOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -260,6 +260,9 @@ function initMap() {
     maxZoom: 19, attribution: '&copy; Esri'
   });
   layerOSM.addTo(map);
+
+  // Marker awal: lokasi saat ini = pusat peta default
+  setMarker(-6.4, 107.5, false);
 }
 
 function gantiLayer(mode) {
@@ -275,7 +278,7 @@ function setMarker(lat, lon, resolve) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   if (!marker) {
-    marker = L.marker([lat, lon], { draggable: true }).addTo(map);
+    marker = L.marker([lat, lon], { draggable: true }).addTo(map).bindPopup('Lokasi saat ini');
     marker.on('dragend', (e) => {
       const p = e.target.getLatLng();
       latTerpilih = p.lat; lonTerpilih = p.lng;
@@ -288,7 +291,6 @@ function setMarker(lat, lon, resolve) {
   if (resolve) deteksiWilayahTerdekat(lat, lon);
 }
 
-// ===== FOKUS hanya ke titik marker saat ini =====
 function fokusMarker() {
   if (marker) {
     map.setView(marker.getLatLng(), 16);
