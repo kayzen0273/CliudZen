@@ -28,12 +28,14 @@
   .result { margin-top: 18px; padding: 14px; border-radius: 10px; border: 2px solid #1e293b; background: #f1f5f9; font-size: 13px; line-height: 1.7; display: none; }
   .result.show { display: block; }
   .map-wrap { position: relative; border: 2px solid #1e293b; border-radius: 10px; overflow: hidden; margin-bottom: 16px; box-shadow: 3px 3px 0 #1e293b; }
-  #map { height: 240px; width: 100%; }
+  #map { height: 260px; width: 100%; }
   .coords { position: absolute; left: 8px; bottom: 8px; z-index: 500; background: rgba(30,41,59,.9); color: #fff; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; pointer-events: none; }
   .map-hint { font-size: 11px; color: #64748b; font-weight: 600; margin: -10px 0 14px; text-align: center; }
-  .layer-switch { position: absolute; right: 8px; top: 8px; z-index: 500; display: flex; gap: 4px; }
+  .layer-switch { position: absolute; right: 8px; top: 8px; z-index: 500; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .layer-switch button { background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; }
   .layer-switch button.on { background: #3b82f6; color: #fff; }
+  .route-info { position: absolute; left: 8px; top: 8px; z-index: 500; background: rgba(16,185,129,.95); color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 6px; display: none; }
+  .route-info.show { display: block; }
 </style>
 </head>
 <body>
@@ -47,8 +49,10 @@
   <div class="map-wrap">
     <div id="map"></div>
     <div class="coords" id="coords">Klik peta untuk memilih titik</div>
+    <div class="route-info" id="routeInfo"></div>
     <div class="layer-switch">
       <button id="btnJalan" class="on" onclick="gantiLayer('jalan')">Jalan</button>
+      <button id="btnTopo" onclick="gantiLayer('topo')">Topo</button>
       <button id="btnSatelit" onclick="gantiLayer('satelit')">Satelit</button>
     </div>
   </div>
@@ -71,8 +75,6 @@
 </div>
 
 <script>
-// ===== DATA WILAYAH DIBUNDEL (tidak ada fetch) =====
-// Struktur: { provinsi: { kota: { kecamatan: { kodepos, lat, lon } } } }
 const WILAYAH = {
   "Jawa Barat": {
     "Kabupaten Indramayu": {
@@ -197,8 +199,10 @@ const elPos  = document.getElementById('kodepos');
 const elStatus = document.getElementById('status');
 const elResult = document.getElementById('result');
 const elCoords = document.getElementById('coords');
+const elRouteInfo = document.getElementById('routeInfo');
 
-let map, marker, layerJalan, layerSatelit;
+let map, marker, routeLine;
+let layerJalan, layerTopo, layerSatelit;
 let latTerpilih = null, lonTerpilih = null;
 
 function showStatus(msg, cls) {
@@ -206,7 +210,6 @@ function showStatus(msg, cls) {
   elStatus.className = 'status show ' + (cls || '');
 }
 
-// ===== ISI DROPDOWN DARI OBJEK DIBUNDEL =====
 function isiProvinsi() {
   elProv.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
   Object.keys(WILAYAH).sort().forEach(p => {
@@ -219,8 +222,7 @@ function isiKota() {
   const p = elProv.value;
   elKota.innerHTML = '<option value="">-- Pilih Kota/Kabupaten --</option>';
   elKec.innerHTML = '<option value="">-- Pilih Kecamatan --</option>';
-  elPos.value = '';
-  elKec.disabled = true;
+  elPos.value = ''; elKec.disabled = true;
   if (!p) { elKota.disabled = true; return; }
   elKota.disabled = false;
   Object.keys(WILAYAH[p]).sort().forEach(k => {
@@ -247,29 +249,28 @@ function isiKodePos() {
   elPos.value = d ? d.kodepos : '';
 }
 
-// ===== PETA: CARTO Voyager + Esri Satelit =====
+// ===== PETA: Esri Street + Topo + Imagery (label jalan jelas) =====
 function initMap() {
   map = L.map('map', { center: [-6.4, 107.5], zoom: 9 });
-  layerJalan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20, subdomains: 'abcd', attribution: '&copy; CARTO'
+  layerJalan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '&copy; Esri'
+  });
+  layerTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '&copy; Esri'
   });
   layerSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 20, attribution: '&copy; Esri'
+    maxZoom: 19, attribution: '&copy; Esri'
   });
   layerJalan.addTo(map);
   map.on('click', (e) => setMarker(e.latlng.lat, e.latlng.lng, true));
 }
 
 function gantiLayer(mode) {
-  if (mode === 'satelit') {
-    map.removeLayer(layerJalan); layerSatelit.addTo(map);
-    document.getElementById('btnSatelit').classList.add('on');
-    document.getElementById('btnJalan').classList.remove('on');
-  } else {
-    map.removeLayer(layerSatelit); layerJalan.addTo(map);
-    document.getElementById('btnJalan').classList.add('on');
-    document.getElementById('btnSatelit').classList.remove('on');
-  }
+  [layerJalan, layerTopo, layerSatelit].forEach(l => map.removeLayer(l));
+  document.querySelectorAll('.layer-switch button').forEach(b => b.classList.remove('on'));
+  if (mode === 'topo') { layerTopo.addTo(map); document.getElementById('btnTopo').classList.add('on'); }
+  else if (mode === 'satelit') { layerSatelit.addTo(map); document.getElementById('btnSatelit').classList.add('on'); }
+  else { layerJalan.addTo(map); document.getElementById('btnJalan').classList.add('on'); }
 }
 
 function setMarker(lat, lon, resolve) {
@@ -281,14 +282,41 @@ function setMarker(lat, lon, resolve) {
       const p = e.target.getLatLng();
       latTerpilih = p.lat; lonTerpilih = p.lng;
       elCoords.textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
-      if (resolve) deteksiWilayahTerdekat(p.lat, p.lng);
+      if (resolve) { deteksiWilayahTerdekat(p.lat, p.lng); gambarRute(p.lat, p.lng); }
     });
   } else { marker.setLatLng([lat, lon]); }
   map.setView([lat, lon], 15);
-  if (resolve) deteksiWilayahTerdekat(lat, lon);
+  if (resolve) { deteksiWilayahTerdekat(lat, lon); gambarRute(lat, lon); }
 }
 
-// ===== PENCARIAN KECAMATAN TERDEKAT (Haversine, tanpa jaringan) =====
+// ===== Rute jalan via OSRM (routing open, bukan OSM tile) =====
+let titikAsal = null; // posisi awal GPS / pusat peta
+
+async function gambarRute(lat, lon) {
+  if (!titikAsal) return;
+  const [aLat, aLon] = titikAsal;
+  const url = `https://router.project-osrm.org/route/v1/driving/${aLon},${aLat};${lon},${lat}?overview=full&geometries=geojson`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.routes || !data.routes.length) throw new Error('no route');
+    const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+    if (routeLine) map.removeLayer(routeLine);
+    routeLine = L.polyline(coords, { color: '#f57f22', weight: 5, opacity: .9 }).addTo(map);
+    map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+    const km = (data.routes[0].distance / 1000).toFixed(1);
+    const menit = Math.round(data.routes[0].duration / 60);
+    elRouteInfo.textContent = `🛣️ ${km} km · ${menit} menit`;
+    elRouteInfo.classList.add('show');
+  } catch (e) {
+    // fallback garis lurus
+    if (routeLine) map.removeLayer(routeLine);
+    routeLine = L.polyline([[aLat, aLon], [lat, lon]], { color: '#f57f22', weight: 4, dashArray: '8,8' }).addTo(map);
+    elRouteInfo.textContent = 'Rute tidak tersedia (garis lurus)';
+    elRouteInfo.classList.add('show');
+  }
+}
+
 function dist(la1, lo1, la2, lo2) {
   const R = 6371000, dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
   const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
@@ -304,23 +332,14 @@ function deteksiWilayahTerdekat(lat, lon) {
         const d = WILAYAH[prov][kota][kec];
         if (typeof d.lat !== 'number') continue;
         const jarak = dist(lat, lon, d.lat, d.lon);
-        if (jarak < bestDist) {
-          bestDist = jarak; best = d;
-          bestProv = prov; bestKota = kota; bestKec = kec;
-        }
+        if (jarak < bestDist) { bestDist = jarak; best = d; bestProv = prov; bestKota = kota; bestKec = kec; }
       }
     }
   }
-  if (!best) {
-    showStatus('Tidak ada kecamatan dalam data yang cocok.', 'err');
-    return;
-  }
-  elProv.value = bestProv;
-  isiKota();
-  elKota.value = bestKota;
-  isiKecamatan();
-  elKec.value = bestKec;
-  isiKodePos();
+  if (!best) { showStatus('Tidak ada kecamatan dalam data yang cocok.', 'err'); return; }
+  elProv.value = bestProv; isiKota();
+  elKota.value = bestKota; isiKecamatan();
+  elKec.value = bestKec; isiKodePos();
   showStatus(`Wilayah terdeteksi: ${bestProv} / ${bestKota} / ${bestKec} (jarak ${Math.round(bestDist)} m)`, 'ok');
 }
 
@@ -330,6 +349,7 @@ function deteksiGPS() {
   btn.disabled = true; btn.textContent = '⏳ Mendeteksi lokasi...';
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude } = pos.coords;
+    titikAsal = [latitude, longitude];
     setMarker(latitude, longitude, true);
     btn.disabled = false; btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, (err) => {
@@ -340,11 +360,8 @@ function deteksiGPS() {
 
 function simpanLokasi() {
   const data = {
-    provinsi: elProv.value,
-    kota: elKota.value,
-    kecamatan: elKec.value,
-    kodepos: elPos.value.trim(),
-    latitude: latTerpilih, longitude: lonTerpilih
+    provinsi: elProv.value, kota: elKota.value, kecamatan: elKec.value,
+    kodepos: elPos.value.trim(), latitude: latTerpilih, longitude: lonTerpilih
   };
   if (!data.provinsi || !data.kota || !data.kecamatan || !data.kodepos) { showStatus('Semua field wajib diisi.', 'err'); return; }
   if (!/^\d{5}$/.test(data.kodepos)) { showStatus('Kode pos harus 5 digit angka.', 'err'); return; }
