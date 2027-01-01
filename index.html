@@ -37,6 +37,9 @@
   .route-info { position: absolute; left: 8px; top: 8px; z-index: 500; background: rgba(16,185,129,.95); color: #fff; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 6px; display: none; }
   .route-info.show { display: block; }
   .focus-btn { position: absolute; right: 8px; bottom: 8px; z-index: 500; background: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; }
+  .set-btn { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 500; background: #16a34a; color: #fff; border: 2px solid #1e293b; border-radius: 6px; padding: 5px 12px; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #1e293b; display: none; }
+  .set-btn.show { display: block; }
+  .preview-dot { background: #f57f22; border: 2px solid #fff; border-radius: 50%; }
 </style>
 </head>
 <body>
@@ -57,8 +60,9 @@
       <button id="btnSatelit" onclick="gantiLayer('satelit')">Satelit</button>
     </div>
     <button class="focus-btn" onclick="fokusMarker()">🎯 Fokus</button>
+    <button class="set-btn" id="btnSet" onclick="konfirmasiTitik()">✓ Set Titik</button>
   </div>
-  <p class="map-hint">Klik peta atau geser marker untuk memilih lokasi</p>
+  <p class="map-hint">Geser marker, atau klik peta lalu tekan "Set Titik"</p>
 
   <label>Provinsi</label>
   <select id="provinsi" onchange="isiKota()"><option value="">-- Pilih Provinsi --</option></select>
@@ -202,11 +206,13 @@ const elStatus = document.getElementById('status');
 const elResult = document.getElementById('result');
 const elCoords = document.getElementById('coords');
 const elRouteInfo = document.getElementById('routeInfo');
+const elBtnSet = document.getElementById('btnSet');
 
-let map, marker, routeLine;
+let map, marker, routeLine, previewDot;
 let layerOSM, layerTopo, layerSatelit;
 let latTerpilih = null, lonTerpilih = null;
 let sudahFokusAwal = false;
+let pendingLat = null, pendingLon = null;
 
 function showStatus(msg, cls) {
   elStatus.textContent = msg;
@@ -265,7 +271,21 @@ function initMap() {
     maxZoom: 19, attribution: '&copy; Esri'
   });
   layerOSM.addTo(map);
-  map.on('click', (e) => setMarker(e.latlng.lat, e.latlng.lng, true));
+
+  // Klik peta hanya menaruh titik pratinjau (belum memindahkan marker)
+  map.on('click', (e) => {
+    pendingLat = e.latlng.lat;
+    pendingLon = e.latlng.lng;
+    if (!previewDot) {
+      previewDot = L.circleMarker([pendingLat, pendingLon], {
+        radius: 6, color: '#fff', weight: 2, fillColor: '#f57f22', fillOpacity: 1, className: 'preview-dot'
+      }).addTo(map);
+    } else {
+      previewDot.setLatLng([pendingLat, pendingLon]);
+    }
+    elCoords.textContent = `Calon titik: ${pendingLat.toFixed(6)}, ${pendingLon.toFixed(6)}`;
+    elBtnSet.classList.add('show');
+  });
 }
 
 function gantiLayer(mode) {
@@ -276,7 +296,16 @@ function gantiLayer(mode) {
   else { layerOSM.addTo(map); document.getElementById('btnOSM').classList.add('on'); }
 }
 
-// ===== SET MARKER: tidak mengubah pusat/zoom peta =====
+// ===== KONFIRMASI TITIK PRATINJAU → pindahkan marker =====
+function konfirmasiTitik() {
+  if (pendingLat === null || pendingLon === null) return;
+  setMarker(pendingLat, pendingLon, true);
+  if (previewDot) { map.removeLayer(previewDot); previewDot = null; }
+  pendingLat = null; pendingLon = null;
+  elBtnSet.classList.remove('show');
+}
+
+// ===== SET MARKER: hanya dipanggil saat GPS atau konfirmasi klik / drag =====
 function setMarker(lat, lon, resolve) {
   latTerpilih = lat; lonTerpilih = lon;
   elCoords.textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
@@ -291,7 +320,7 @@ function setMarker(lat, lon, resolve) {
   } else {
     marker.setLatLng([lat, lon]);
   }
-  // Jangan panggil map.setView / panTo — biarkan peta diam di posisinya.
+  // Tidak ada map.setView / panTo di sini.
   if (resolve) { deteksiWilayahTerdekat(lat, lon); gambarRute(lat, lon); }
 }
 
@@ -328,7 +357,6 @@ async function gambarRute(lat, lon) {
     routeLine = L.polyline(coords, { color: '#f57f22', weight: 5, opacity: .95 }).addTo(map);
     if (window._asalMarker) map.removeLayer(window._asalMarker);
     window._asalMarker = L.circleMarker([aLat, aLon], { radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1, weight: 2 }).addTo(map).bindPopup('Pusat kecamatan');
-    // fitBounds hanya sekali saat titik pertama dipilih
     if (!sudahFokusAwal) {
       map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
       sudahFokusAwal = true;
@@ -377,6 +405,9 @@ function deteksiGPS() {
   btn.disabled = true; btn.textContent = '⏳ Mendeteksi lokasi...';
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const { latitude, longitude } = pos.coords;
+    if (previewDot) { map.removeLayer(previewDot); previewDot = null; }
+    pendingLat = null; pendingLon = null;
+    elBtnSet.classList.remove('show');
     setMarker(latitude, longitude, true);
     btn.disabled = false; btn.textContent = '📡 Deteksi Lokasi Otomatis';
   }, (err) => {
@@ -395,12 +426,4 @@ function simpanLokasi() {
   if (data.latitude === null || data.longitude === null) { showStatus('Pilih titik lokasi di peta terlebih dahulu.', 'err'); return; }
   elResult.innerHTML = `<b>✅ Lokasi tersimpan:</b><br>Provinsi: ${data.provinsi}<br>Kota/Kabupaten: ${data.kota}<br>Kecamatan: ${data.kecamatan}<br>Kode Pos: ${data.kodepos}<br>Koordinat: ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
   elResult.classList.add('show');
-  showStatus('Data berhasil disimpan.', 'ok');
-  console.log('DATA LOKASI:', data);
-}
-
-isiProvinsi();
-initMap();
-</script>
-</body>
-</html>
+ 
